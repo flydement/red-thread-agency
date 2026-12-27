@@ -574,10 +574,15 @@
         card:p=>key==='guest'?box('data-freeplay-guest',p.id,st.ids.includes(p.id),max>1&&st.ids.length>=max&&!st.ids.includes(p.id),small):box('data-freeplay-other',p.id,p.id===st.other,false,small,'radio')});
     };
     const finder=key=>search('data-freeplay-find="'+key+'"',st.find[key],esc)+'<div data-freeplay-list="'+key+'">'+listOf(key)+'</div>';
-    body.innerHTML='<section class="a5-free a5-freeplay">'+top+'<h3>自由场</h3><p class="item-desc">每位参与者须年满 18 岁，并且亲自确认。在读的 18–20 岁角色不能参加。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+chooser+
+    const playableIds=ids.filter(id=>!all[id].why);
+    const quickPlays=[...new Set([...going,...playableIds])].slice(0,5);
+    const hero=`<div class="a5g-hero"><div><h3>自由场</h3><small>当前可玩 ${playableIds.length} / ${ids.length} 项${going.length?' · 进行中 '+going.length+' 项':''}</small></div><span class="a5g-state${used?' is-off':''}">${used?'今日已结算':'今日可结算'}</span></div>`;
+    const quickStrip=quickPlays.length>1?`<div class="r486-quick-pills" aria-label="快捷切换玩法">${quickPlays.map(id=>`<button type="button" class="r486-qpill${id===st.play?' is-on':''}${going.includes(id)?' is-cur':''}" data-freeplay-play="${id}">${PLAYS[id].name}${going.includes(id)?' · 续':''}</button>`).join('')}</div>`:'';
+    const guestTools=s.pick&&guests.length?`<div class="a5g-quick" style="margin:4px 0 6px"><button type="button" class="btn-subtle" data-freeplay-auto ${st.ids.length>=Math.min(max,guests.length)?'disabled':''}>一键速选</button>${st.ids.length?'<button type="button" class="btn-subtle" data-freeplay-clear>清空已选</button>':''}</div>`:'';
+    body.innerHTML='<section class="a5-free a5-freeplay">'+hero+top+'<p class="item-desc">每位参与者须年满 18 岁，并且亲自确认。在读的 18–20 岁角色不能参加。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+quickStrip+chooser+
       (s.why?'<p class="a5-free-last">'+esc(s.why)+'</p>':'')+(s.text?'<p class="a5-free-last">'+esc(s.text)+'</p>':'')+
       (s.wait?crowd('在场',s.wait.ids):'')+(s.fixed?.length?crowd('会请',s.fixed):'')+
-      (s.pick?'<h4>请谁来 · 已选 '+st.ids.length+' / '+max+'</h4>'+(st.ids.length?'<div class="a5-crowd">'+st.ids.map(id=>chosen('data-freeplay-drop',person(id),esc)).join('')+'</div>':'')+(guests.length?finder('guest'):'<p class="item-desc">还没有合适的熟人。先去认识几位年满 18 岁、愿意往来的人。</p>'):'')+
+      (s.pick?'<h4>请谁来 · 已选 '+st.ids.length+' / '+max+'</h4>'+guestTools+(st.ids.length?'<div class="a5-crowd">'+st.ids.map(id=>chosen('data-freeplay-drop',person(id),esc)).join('')+'</div>':'')+(guests.length?finder('guest'):'<p class="item-desc">还没有合适的熟人。先去认识几位年满 18 岁、愿意往来的人。</p>'):'')+
       (seat?pickOf('seat',face(partner)+esc(partner.name)+'今晚',[['away','不来'],['watch','旁观'],['join','到场']]):'')+
       (s.select?options.length?'<h4>'+s.select.label+' · '+esc(person(st.other).name)+'</h4>'+finder('other'):'<p class="item-desc">'+s.select.label+'：暂时没有其他合适的人。</p>':'')+
       (s.scene?pickOf('scene','在哪里',[['hotel','酒店套房'],['bath','澡堂休息厅']]):'')+
@@ -593,6 +598,12 @@
     });
     bind('[data-freeplay-play]','onclick',x=>{render(body,ui,'',{play:x.dataset.freeplayPlay});up();});
     bind('[data-freeplay-held]','onclick',x=>render(body,ui,'',{play:x.dataset.freeplayHeld}));
+    bind('[data-freeplay-clear]','onclick',()=>go({ids:[]}));
+    bind('[data-freeplay-auto]','onclick',()=>{
+      const want=Math.min(max,Math.max(s.pick||1,Math.min(2,guests.length)));
+      const nextIds=[...st.ids,...guests.filter(p=>!st.ids.includes(p.id)).slice(0,Math.max(0,want-st.ids.length)).map(p=>p.id)].slice(0,max);
+      go({ids:nextIds});
+    });
     const redraw=key=>{body.querySelector('[data-freeplay-list="'+key+'"]').innerHTML=listOf(key);bindPeople();};
     function bindPeople(){
       bind('[data-freeplay-guest]','onchange',x=>{const id=x.dataset.freeplayGuest;go({ids:max===1?(x.checked?[id]:[]):x.checked?[...st.ids,id]:st.ids.filter(v=>v!==id)});});

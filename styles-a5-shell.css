@@ -496,6 +496,11 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .a5-night-btn small{font-size:11.5px;color:#735667}
 .a5-night-btn.is-live{border-color:#c65272;background:#fdf1f5}
 .a5-night-btn.is-live strong::before{content:"";width:7px;height:7px;border-radius:50%;background:#d44662;box-shadow:0 0 0 2px rgba(212,70,98,.25);flex:none}
+.a5-free-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.a5-free-presets button{display:grid;gap:2px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid #dccad6;background:#fffaf7;color:#422536;cursor:pointer;min-height:48px}
+.a5-free-presets button strong{font-size:13px}
+.a5-free-presets button small{font-size:11.5px;color:#735667;font-weight:400}
+@media(max-width:420px){.a5-free-presets{grid-template-columns:1fr}}
 .a5-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}.a5-prints figure{display:grid;gap:6px;margin:0;padding:8px 8px 10px;background:#fffdf8;border:1px solid #e3d2b4;border-radius:6px;box-shadow:0 2px 6px rgba(60,30,20,.12)}
 .a5-print{display:block;width:100%;height:auto;border-radius:3px}.a5-prints figcaption strong,.a5-prints figcaption small{display:block;color:#2c1a12}.a5-prints figcaption small{color:#6b5140;font-size:12px}.a5-prints button{min-height:44px}
 .a5-tg-list .a5-cruise-guest{justify-content:flex-start;min-height:64px}.a5-tg-list .a5-cruise-guest small{display:block;max-width:none;margin-top:2px}

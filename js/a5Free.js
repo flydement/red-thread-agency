@@ -423,7 +423,14 @@
     const idleRunning=Boolean(window.A5AutoPlay?.isIdleRunning?.());
     const PAUSE_SVG='<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
     const PLAY_SVG='<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
+    const freePresets=[
+      ['casual','轻度日常','3 次/天 · 引导 0% · 默认安全'],
+      ['social','热络社交','12 次/天 · 引导 60% · 随机 3 种'],
+      ['unlimited','畅玩不限','不限次 · 引导 100% · 不耗精力']
+    ];
+    const presetStrip='<div class="a5-free-presets" aria-label="一键配置预设">'+freePresets.map(([id,name,sub])=>'<button type="button" class="btn-subtle" data-free-preset="'+id+'"><strong>'+name+'</strong><small>'+sub+'</small></button>').join('')+'</div>';
     const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?(idleRunning?'自由模式进行中':'自由模式开着（已暂停挂机）'):'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · 每人随机 '+typesPerText+' · '+kindOn+' 类对象'+(f.persuade?' · 引导 '+f.persuade+'%':'')+'</small></div><div class="a5-free-state-actions">'+(mine?'<button type="button" class="'+(idleRunning?'btn-danger-subtle':'btn-jade')+'" data-free-idle>'+(idleRunning?PAUSE_SVG+'<span>暂停</span>':PLAY_SVG+'<span>继续</span>')+'</button>':'')+'<button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div></div>'+
+      presetStrip+
       (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.last>0?Object.entries(f.breakdown).filter(([,n])=>n).map(([k,n])=>' · '+WAYS[k].name+' '+n).join(''):'')+(f.stop?'：'+esc(f.stop):'')+'。'+(f.persuade===0&&f.stop&&f.stop.includes('没有合适')?' <button type="button" class="btn-subtle" data-free-persuade="60" style="min-height:30px;padding:2px 9px;font-size:12px;margin-left:4px;vertical-align:middle">开启 60% 概率引导</button>':'')+'</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
       '<p class="item-desc">开启后会自动推进时段并出现可拖动悬浮框（随时暂停/继续/调速）。每人每笔从共同接受类型里随机抽取 '+typesPerText+'（互动次数按人数 × 类型数累计，性交人次同一人一笔只计 1）。</p>'+
       fold('kinds','对象',kindOn+' 类'+(f.picks.length?' · 指定 '+f.picks.length+' 位':''),'<div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>opt('data-free-kind',k,f.kinds[k],v,kindCount(k))).join('')+opt('data-free-way','anon',f.ways.anon,'匿名者','共 '+f.totals.anon+' 次')+'</div>'+(partners.length>1?spouses:'')+'<p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
@@ -446,9 +453,10 @@
       fold('times','次数与精力',(f.times?'每天 '+f.times+' 次':'不限')+(f.tireless?' · 不消耗':''),'<div class="a5-free-pair"><label class="n2-label">每天次数<input type="number" inputmode="numeric" min="1" step="1" data-free-times value="'+(f.times||'')+'" placeholder="不限" '+(f.times?'':'disabled')+'></label><label class="n2-label">精力保留<select data-free-rest>'+[10,30,50].map(v=>'<option value="'+v+'" '+(v===f.rest?'selected':'')+'>低于 '+v+' 就休息</option>').join('')+'</select></label></div><div class="county-choices" style="margin:6px 0">'+[3,6,15,30,0].map(v=>'<button type="button" class="btn-subtle" data-free-times-preset="'+v+'" aria-pressed="'+(f.times===v)+'">'+(v?v+' 次/天':'不限')+'</button>').join('')+'</div><div class="a5-free-ways">'+opt('data-free-endless',null,!f.times,'不限次数','到精力或健康不够才停')+opt('data-free-tireless',null,f.tireless,'不消耗精力和健康','想要很多次时打开')+'</div><p class="item-desc">按一天 3 个时段分配（上午起立即生效），每个时段最多 '+CAP+' 次。</p>')+
       fold('baby','安全措施与怀孕',(f.noGuard&&f.baby?'无措施 · 接受怀孕':f.noGuard?'不使用安全措施':f.baby?'接受怀孕':'默认安全'),'<div class="a5-free-ways">'+opt('data-free-noguard',null,f.noGuard,'不使用安全措施（无保护）','勾选后所有自动互动均计入「未使用安全措施」；若为可受孕阴交按正常 20% 概率可能怀孕')+opt('data-free-baby',null,f.baby,'主动接受怀孕',N().protected(c.a.id)?'主角现在有避孕或绝育，不会怀孕':'勾选后不用安全措施，并优先选阴交，约 20% 可能怀孕；须双方都接受阴交，对方也愿意生育')+'</div>')+
       (f.log.length?fold('log','最近经历',f.log.length+' 条','<ul class="a5-free-log">'+f.log.slice(0,6).map(r=>'<li><small>第 '+r.day+' 天 · '+(WAYS[r.way]?.name||'')+' · '+esc(r.kind&&r.kind!==WAYS[r.way]?.name&&r.kind!==r.names?r.kind+' · ':'')+esc(r.names||'')+(typeof r.type==='string'&&r.type?' · '+esc(r.type):'')+'</small>'+esc(r.text)+'</li>').join('')+'</ul>'):'')+'</section>';
+    const partyDots=rs&&!over?'<div class="a5-step-dots" aria-label="派对回合进度">'+[0,1,2].map(i=>'<i class="'+(i<n?'is-done':i===n?'is-now':'')+'"></i>').join('')+'</div>':'';
     const play=no?'<p class="item-desc">'+esc(no)+'</p>':rs?(over?
         '<p class="a5-tg-line">'+(hits>=2?'气氛正好，没有人想先走。':'今晚聊得不错，不过也就到这儿了。')+'</p><p class="item-desc">读懂了 '+hits+' / 3 次</p><div class="a5-tg-list">'+(hits>=2?'<button type="button" data-party-end="stay"><strong>问问大家，愿不愿意留下</strong><small>愿意的留下，每人 +1</small></button>':'')+'<button type="button" data-party-end="home"><strong>道晚安</strong><small>不计次数</small></button></div>':
-        '<p class="item-desc">'+GAMES[st.game].name+' · 第 '+(n+1)+' / 3 回合</p><p class="a5-tg-line">'+esc(rs[n].text)+'</p><div class="a5-tg-list">'+Object.entries(rs[n].picks).map(([k,v])=>'<button type="button" data-party-pick="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div>'):
+        '<div class="a5-fish-stage">'+partyDots+'<p class="item-desc">'+GAMES[st.game].name+' · 第 '+(n+1)+' / 3 回合</p><p class="a5-tg-line">'+esc(rs[n].text)+'</p><div class="a5-tg-list">'+Object.entries(rs[n].picks).map(([k,v])=>'<button type="button" data-party-pick="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div></div>'):
       '<p class="item-desc">先选客人（最多 5 位，已选 '+ids.length+' 位），再选游戏。每天一场。</p>'+(ids.length?'<div class="a5-crowd">'+ids.map(id=>LOOK.chosen('data-party-drop',every.find(p=>p.id===id),esc)).join('')+'</div>':'')+(seen.length>1?LOOK.seg('data-party-show','对象',[['','全部'],...seen.map(k=>[k,KINDS[k]])],show,esc):'')+(hasForeign?LOOK.seg('data-party-country','国家',[['','不限'],['__foreign__','仅外籍客人']],ctry,esc):'')+(every.length?LOOK.search('data-party-find',st.find||'',esc,'搜姓名、职业或国家'):'')+(all.length||lastPartyIds.length?'<div class="county-choices" style="margin:4px 0 6px">'+(all.length?'<button type="button" class="btn-subtle" data-party-quick'+(ids.length>=Math.min(3,all.length)?' disabled':'')+'>一键选满 '+Math.min(3,all.length)+' 位</button>':'')+(lastPartyIds.length?'<button type="button" class="btn-subtle" data-party-last>再约上次（'+lastPartyIds.length+' 位）</button>':'')+(ids.length?'<button type="button" class="btn-subtle" data-party-clear>清空已选</button>':'')+'</div>':'')+'<div data-party-list>'+listOf()+'</div>'+
       LOOK.nowCard('data-party-open',SEALS[want],'玩什么 · 至少 '+GAMES[want].need+' 位客人',GAMES[want].name,GAMES[want].note,menu,'换游戏')+
       (menu?'<div class="a5-play-menu"><div class="a5-play-list">'+Object.entries(GAMES).map(([k,g])=>LOOK.row('data-party-choose="'+k+'"',SEALS[k],g.name,g.note+'（至少 '+g.need+' 位）',{on:k===want,tag:k===want?'已选':''})).join('')+'</div></div>':'')+
@@ -489,6 +497,15 @@
     bind('[data-free-type]','onchange',x=>{const all=Object.keys(window.M386ExperienceDetails.preferenceLabels),k=x.dataset.freeType;done(window.M386ExperienceDetails.setRange(c.a.id,all.filter(v=>v===k?x.checked:window.M386ExperienceDetails.acceptsType(c.e,c.a.id,v))),keep());});
     bind('[data-free-types-per]','onclick',x=>set({typesPer:Number(x.dataset.freeTypesPer)}));
     bind('[data-free-persuade]','onclick',x=>set({persuade:Number(x.dataset.freePersuade)}));
+    bind('[data-free-preset]','onclick',x=>{
+      const id=x.dataset.freePreset;
+      const map={
+        casual:{times:3,persuade:0,typesPer:1,tireless:false,noGuard:false,baby:false},
+        social:{times:12,persuade:60,typesPer:3,tireless:false},
+        unlimited:{times:0,persuade:100,typesPer:3,tireless:true}
+      };
+      if(map[id])set(map[id]);
+    });
     bind('[data-free-scene]','onchange',x=>set({scenes:toggleList(f.scenes,x.dataset.freeScene,x.checked)}));
     bind('[data-free-race]','onchange',x=>set({races:toggleList(f.races,x.dataset.freeRace,x.checked)}));
     bind('[data-free-age]','onchange',x=>set({ages:toggleList(f.ages,x.dataset.freeAge,x.checked)}));
