@@ -67,12 +67,21 @@
   const summary=()=>{const f=fair();return f?f.name+' · '+status(f):'';};
   function render(body,ui,note='',picks=[]){
     const e=E(),f=fair(e),c=view(),esc=ui.escapeAttr,no=gate(c),list=c?visitors(e):[],s=e.state,shop=Object.values(window.R4Enterprise.catalog).find(x=>x.scene===f.scene);
+    const walks=Number(c?.p?.a5Fair?.walks)||0,wins=Number(c?.p?.a5Fair?.wins)||0;
+    const statsBar=c?`<div class="a5-fair-stats"><span>累计同逛 <b>${walks}</b> 次</span><span>投壶三中 <b>${wins}</b> 次</span></div>`:'';
+    const stepPips='<div class="a5-step-dots" aria-label="投壶进度">'+[0,1,2].map(i=>'<i class="'+(i<picks.length?'is-done':i===picks.length?'is-now':'')+'"></i>').join('')+'</div>';
+    const calRows=Object.entries(FAIRS).map(([m,[name,sc,desc]])=>{
+      const cur=Number(m)===s.month,scName=window.GAME_CONFIG.SCENES[sc]?.shortName||sc;
+      return `<li class="${cur?'is-cur':''}"><strong>${m} 月 · ${esc(name)}</strong><span>${esc(scName)}</span><small>${esc(desc)}</small></li>`;
+    }).join('');
     body.innerHTML='<section class="a5-fair"><div class="a5-fair-top'+(f.open?' is-open':'')+'"><small>每月 '+FROM+' 至 '+TO+' 日 · '+esc(place(f))+'</small><h3>'+esc(f.name)+'</h3><p>'+esc(f.text)+'</p><strong>'+status(f)+'</strong></div>'+
+      statsBar+
       '<p role="status" data-fair-msg>'+esc(note)+'</p><p class="item-desc">开市期间，'+esc(place(f))+'每次多来一位街坊'+(shop?'，这里的'+esc(shop.name)+'客流多三成五':'')+'。收市后恢复平常。</p>'+
       (c&&f.open&&!c.here?'<button type="button" class="btn-primary" data-fair-go>去'+esc(place(f))+'</button>':'')+
       (c&&f.open?'<h4>今天来逛的熟人</h4><div class="a5-tg-list">'+(list.map(p=>{const b=no||(c.walked?(c.walked===p.id?'一起逛过了':'今天已约过人'):'');return '<button type="button" data-fair-walk="'+esc(p.id)+'" '+(b?'disabled':'')+'><strong>'+esc(p.name)+'</strong><small>'+(esc(b)||'同逛 ¥'+COST+' · 精力 '+ENERGY)+'</small></button>';}).join('')||'<p class="item-desc">今天没遇到认识的人，明天再来看看。</p>')+'</div>'+
-        '<h4>投壶</h4>'+(c.played?'<p class="item-desc">今天已经投过了，明天再来。</p>':no?'<p class="item-desc">'+esc(no)+'</p>':'<p class="a5-tg-line">第 '+(picks.length+1)+' 投：'+c.winds[picks.length][0]+'。</p><div class="a5-tg-list">'+Object.entries(HANDS).map(([k,v])=>'<button type="button" data-fair-pick="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div><p class="item-desc">每中一次 ¥20，三中再加 ¥20。</p>'):
-        !c?'<p class="item-desc">选一位满 18 岁的人物，用个人身份参加。</p>':'')+'</section>';
+        '<h4>投壶</h4>'+(c.played?'<p class="item-desc">今天已经投过了，明天再来。</p>':no?'<p class="item-desc">'+esc(no)+'</p>':'<div class="a5-fish-stage">'+stepPips+'<p class="a5-tg-line">第 '+(picks.length+1)+' 投：'+c.winds[picks.length][0]+'。</p><div class="a5-tg-list">'+Object.entries(HANDS).map(([k,v])=>'<button type="button" data-fair-pick="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div><p class="item-desc">每中一次 ¥20，三中再加 ¥20。</p></div>'):
+        !c?'<p class="item-desc">选一位满 18 岁的人物，用个人身份参加。</p>':'')+
+      '<details class="a5-fair-cal"><summary>全年十二月节会日历</summary><ul>'+calRows+'</ul></details></section>';
     const live=()=>body.isConnected&&E().state===s&&s.day===(c?.day??s.day)&&(!c||N().actor()?.id===c.a.id);
     const go=body.querySelector('[data-fair-go]');if(go)go.onclick=()=>{if(!live())return;const r=window.N2Town.travel(f.scene);if(r.ok)ui.renderAll();render(body,ui,r.ok?'到'+place(f)+'了。':r.msg);};
     for(const b of body.querySelectorAll('[data-fair-walk]'))b.onclick=()=>{if(!live())return;const r=walk(b.dataset.fairWalk);if(r.ok)ui.renderAll();render(body,ui,r.msg,picks);};

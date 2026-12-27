@@ -92,15 +92,33 @@
   const where=f=>f.only.spot?'只在'+SPOTS[f.only.spot]:f.only.night?'只在晚上':f.only.rain?'只在下雨天':f.bait.map(b=>BAITS[b].name).join('、');
   function render(body,ui,note='',play=null){
     const c=view(),esc=ui.escapeAttr,no=gate(c),s=E().state;if(!c){body.innerHTML='<p>'+no+'</p>';return;}
-    const at=Object.hasOwn(SPOTS,c.spot),n=Object.keys(c.r.got).length,b=play&&!no?bite(c,play.bait):null,scene=id=>window.GAME_CONFIG.SCENES[id].shortName||SPOTS[id];
-    body.innerHTML='<section class="a5-fish"><h3>江边垂钓</h3><p role="status" data-fish-msg>'+esc(note)+'</p>'+
-      (b?'<p class="a5-tg-line">'+(play.moves.length?'':'咬钩了！')+b.pulls[play.moves.length][0]+'。</p><p class="item-desc">第 '+(play.moves.length+1)+' / 3 步 · 做对两步就能上岸</p><div class="a5-tg-list">'+Object.entries(MOVES).map(([k,v])=>'<button type="button" data-fish-move="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div>':
-        '<p class="item-desc">'+(at?SPOTS[c.spot]+' · 今天还剩 '+(CASTS-c.used)+' 竿 · 每竿精力 '+ENERGY:'能下竿的地方：'+Object.values(SPOTS).join('、')+'。')+(c.r.totalCaught?' · 累计上岸 '+c.r.totalCaught+' 条（¥'+c.r.earned.toLocaleString('zh-CN')+'）':'')+'</p>'+
+    const at=Object.hasOwn(SPOTS,c.spot),n=Object.keys(c.r.got).length,pct=Math.round(n/FISH.length*100);
+    const b=play&&!no?bite(c,play.bait):null,scene=id=>window.GAME_CONFIG.SCENES[id].shortName||SPOTS[id];
+    const rain=/rain|storm/.test(s.weather),night=s.period===2;
+    const hints=[
+      rain&&'雨天 · 河鳗出没',
+      night&&'夜晚 · 大鲶鱼出没',
+      c.spot==='dock_billiards'&&'老码头 · 鳜鱼钓点',
+      c.spot==='park'&&'公园江滩 · 锦鲤钓点'
+    ].filter(Boolean);
+    const pips=Array.from({length:CASTS},(_,i)=>'<i class="a5-fish-pip'+(i<CASTS-c.used?' is-left':'')+'"></i>').join('');
+    const canCatchNow=f=>(!f.only.spot||f.only.spot===c.spot)&&(!f.only.night||night)&&(!f.only.rain||rain);
+    const stepPips=b?'<div class="a5-step-dots" aria-label="拉竿进度">'+[0,1,2].map(i=>'<i class="'+(i<play.moves.length?'is-done':i===play.moves.length?'is-now':'')+'"></i>').join('')+'</div>':'';
+    body.innerHTML='<section class="a5-fish"><div class="a5-fish-hero"><div><h3>江边垂钓</h3><small>'+(at?SPOTS[c.spot]:'未在江边钓点')+(c.r.totalCaught?' · 累计 '+c.r.totalCaught+' 条 · ¥'+c.r.earned.toLocaleString('zh-CN'):'')+'</small></div><div class="a5-fish-casts"><small>今日余竿 '+(CASTS-c.used)+'/'+CASTS+'</small><div class="a5-fish-pips">'+pips+'</div></div></div>'+
+      (hints.length?'<div class="a5-fish-hints">'+hints.map(h=>'<span class="a5-fish-hint">'+esc(h)+'</span>').join('')+'</div>':'')+
+      '<p role="status" data-fish-msg>'+esc(note)+'</p>'+
+      (b?'<div class="a5-fish-stage">'+stepPips+'<p class="a5-tg-line">'+(play.moves.length?'':'咬钩了！')+b.pulls[play.moves.length][0]+'。</p><p class="item-desc">第 '+(play.moves.length+1)+' / 3 步 · 做对两步就能上岸（每竿精力 '+ENERGY+'）</p><div class="a5-tg-list">'+Object.entries(MOVES).map(([k,v])=>'<button type="button" data-fish-move="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div></div>':
+        '<p class="item-desc">'+(at?SPOTS[c.spot]+' · 今天还剩 '+(CASTS-c.used)+' 竿 · 每竿精力 '+ENERGY:'能下竿的地方：'+Object.values(SPOTS).join('、')+'。')+'</p>'+
         (c.r.feast?'<div class="county-choices" style="margin:4px 0 6px"><button type="button" class="btn-subtle" data-fish-feast>🍲 鲜鱼加餐（存 '+c.r.feast+' 份 · 精力+15 / 伴侣+2）</button></div>':'')+
         (!at?'<div class="a5-tg-list">'+Object.keys(SPOTS).map(id=>'<button type="button" data-fish-go="'+id+'"><strong>去'+SPOTS[id]+'</strong><small>'+esc(scene(id))+'</small></button>').join('')+'</div>':
           no?'<p class="item-desc">'+esc(no)+'</p>':'<h4>选饵下竿</h4><div class="a5-tg-list">'+Object.entries(BAITS).map(([k,x])=>'<button type="button" data-fish-bait="'+k+'" '+(N().balance(c.a.id,'personal')<x.cost?'disabled':'')+'><strong>'+x.name+'</strong><small>¥'+x.cost+' · '+x.text+'</small></button>').join('')+'</div>'))+
-      '<h4>鱼谱 · '+n+' / '+FISH.length+'</h4>'+(n===FISH.length&&!c.r.prize?'<button type="button" class="btn-primary" data-fish-prize>领取集齐奖励 ¥'+PRIZE+'</button>':'')+
-      '<ul class="a5-fish-book">'+FISH.map(f=>'<li class="'+(c.r.got[f.id]?'is-got':'')+'"><strong>'+(c.r.got[f.id]?f.name:'？？？')+'</strong><small>'+(c.r.got[f.id]?'最大 '+c.r.got[f.id]+' 厘米':where(f))+'</small></li>').join('')+'</ul></section>';
+      '<div class="a5-fish-book-head"><h4>鱼谱 · '+n+' / '+FISH.length+'</h4><small>收集度 '+pct+'%</small></div><i class="a5-goal-bar is-total"><b style="width:'+pct+'%"></b></i>'+
+      (n===FISH.length&&!c.r.prize?'<button type="button" class="btn-primary" data-fish-prize>领取集齐奖励 ¥'+PRIZE+'</button>':'')+
+      '<ul class="a5-fish-book">'+FISH.map(f=>{
+        const got=Boolean(c.r.got[f.id]),rare=f.price>=60,nowOk=at&&canCatchNow(f);
+        const tag=rare?'<em class="a5-fish-tag is-rare">稀有</em>':nowOk&&!got?'<em class="a5-fish-tag is-now">可钓</em>':'';
+        return '<li class="'+(got?'is-got':'')+(rare?' is-rare':'')+'"><strong>'+(got?f.name:'？？？')+tag+'</strong><small>'+(got?'最大 '+c.r.got[f.id]+' 厘米 · 参考 ¥'+f.price:where(f))+'</small></li>';
+      }).join('')+'</ul></section>';
     const live=()=>body.isConnected&&E().state===s&&s.day===c.day&&N().actor()?.id===c.a.id;
     const on=(q,fn)=>{for(const x of body.querySelectorAll(q))x.onclick=()=>{if(live())fn(x);};};
     on('[data-fish-go]',x=>{const r=window.N2Town.travel(x.dataset.fishGo);if(r.ok)ui.renderAll();render(body,ui,r.ok?'到'+SPOTS[x.dataset.fishGo]+'了。':r.msg);});
