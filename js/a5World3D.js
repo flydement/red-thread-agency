@@ -275,6 +275,20 @@
     // 底部返回街口标识线
     k.box(0,0,8.2,4.4,.08,.26,isNight?'#5c3d7a':'#7a4b30');
     const {group,mats}=k.build();scene.add(group);
+    // 临江街区动态水面条带
+    let waterTex=null;
+    if(isWater){
+      const wf=canvasOf(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='rgba(240,252,255,.55)';g.lineWidth=2;const r=rngOf(13);for(let i=0;i<10;i++){const x=r()*w,y=8+r()*(h-16);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+14,y-4,x+28,y);g.stroke();}});
+      waterTex=tex(wf);waterTex.wrapS=T.RepeatWrapping;waterTex.repeat.set(5,1);
+      const wm=new T.Mesh(new T.PlaneGeometry(24,2.4),new T.MeshBasicMaterial({map:waterTex,transparent:true,depthWrite:false}));
+      wm.rotation.x=-Math.PI/2;wm.position.set(0,.02,-3.6);scene.add(wm);
+    }
+    // 轻量天气/氛围粒子（单次 Points 绘制：雨滴 / 花瓣 / 霓虹光点）
+    const NPART=96,pPos=new Float32Array(NPART*3),pSeed=new Float32Array(NPART),pr=rngOf((seed||9)+31);
+    for(let i=0;i<NPART;i++){pPos[i*3]=(pr()-.5)*22;pPos[i*3+1]=pr()*7.5;pPos[i*3+2]=(pr()-.5)*14+1.5;pSeed[i]=pr()*6.28;}
+    const pGeo=new T.BufferGeometry();pGeo.setAttribute('position',new T.BufferAttribute(pPos,3));
+    const pMat=new T.PointsMaterial({size:.16,transparent:true,opacity:.72,depthWrite:false,color:'#cfe8ff'});
+    const particles=new T.Points(pGeo,pMat);particles.frustumCulled=false;scene.add(particles);
     const hemi=new T.HemisphereLight('#fff5e4','#706254',1.65),sun=new T.DirectionalLight('#fff2d6',1.95);
     sun.position.set(-7,13,9);sun.target.position.set(0,0,2.5);scene.add(hemi,sun,sun.target);
     const glowLights=[[-6.8,3,1],[6.8,3,1],[0,3.4,-1.2]].map(p=>{const l=new T.PointLight(isNight?'#f096ff':'#ffb866',0,15,1.4);l.position.set(...p);scene.add(l);return l;});
@@ -282,6 +296,25 @@
     const B=(x,y,z,w,h,d)=>new T.Box3(new T.Vector3(x-w/2,y,z-d/2),new T.Vector3(x+w/2,y+h,z+d/2));
     const props={prop_door:[B(0,0,8,5.6,.5,1.2),[0,.6,8]]};
     return {scene,props,feet:(x,y)=>[px2(x),pz2(y)],back:([x,z])=>[x*32+320,z/STEP+176],center:[0,1.25,2.5],dist:20.5,pitch:.48,range:1.05,min:.45,
+      spin(t,st,off){
+        if(waterTex)waterTex.offset.x=-t*.06;
+        const rain=st?.weather==='rainy'||st?.weather==='rain';
+        const show=!off&&(rain||isNight||isGreen||st?.period===2);
+        particles.visible=show;
+        if(!show)return;
+        const arr=pGeo.attributes.position.array;
+        if(rain){
+          pMat.color.set('#b8dcff');pMat.size=.15;pMat.opacity=.72;
+          for(let i=0;i<NPART;i++){arr[i*3+1]-=.22;arr[i*3]-=.04;if(arr[i*3+1]<.05){arr[i*3+1]=7.5;arr[i*3]=((i*1.73)%22)-11;}}
+        }else if(isNight||st?.period===2){
+          pMat.color.set(isNight?'#ff9ee0':'#ffd88a');pMat.size=.18;pMat.opacity=.62;
+          for(let i=0;i<NPART;i++){arr[i*3+1]+=.012;arr[i*3]+=Math.sin(t+pSeed[i])*.008;if(arr[i*3+1]>7.2)arr[i*3+1]=.4;}
+        }else{
+          pMat.color.set('#ffd4dc');pMat.size=.18;pMat.opacity=.68;
+          for(let i=0;i<NPART;i++){arr[i*3+1]-=.018;arr[i*3]+=Math.cos(t*.8+pSeed[i])*.014;if(arr[i*3+1]<.05)arr[i*3+1]=7.2;}
+        }
+        pGeo.attributes.position.needsUpdate=true;
+      },
       mood(p){
         const night=p===2;
         scene.background=new T.Color(isNight?['#2a2240','#362448','#120d22'][p]:['#cde5eb','#f2cfa0','#141d38'][p]);
@@ -380,7 +413,8 @@
         this.person('@me',w.n2ActorSprite||RED,w.player.x,w.player.y,w.player.walking,w.player.walkFrame,true);
         for(const [id,p] of this.people)if(!p.seen){drop(p);this.people.delete(id);}
         const [x,z]=s.feet(w.player.x,w.player.y);this.mine.position.set(x,.05,z);
-      }else s.spin(motion?w.tick:4);
+      }
+      s.spin?.(motion?w.tick:4,state,this.eco||!motion);
       // 放大时镜头靠向自己或当前街区。
       const t=clamp((c.zoom-1)/.8,0,1),cur=this.map&&w.mapNodes.find(n=>n.id===state.currentScene),f=this.map?(this.focus||(cur?[mapX(cur.x),mapZ(cur.y)]:[0,0])):s.feet(w.player.x,w.player.y);
       const tx=mix(s.center[0],f[0],t),tz=mix(s.center[2],f[1],t),dist=s.dist*Math.max(1,1.62/this.camera.aspect)/c.zoom,flat=Math.cos(c.pitch)*dist;

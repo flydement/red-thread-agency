@@ -29,14 +29,29 @@
     if(pact)add('pact','伴侣约定',pact+' 项今天可以做',()=>openTab('partner','.a5-pact-list'));
     free.filter(row=>row.later).forEach(resume);
 
+    const e=window.GameEngine,a=window.N2.actor();
+    const freeOn=Boolean(e&&window.A5Free?.config?.(e)?.on);
     plays.push({key:'desk',title:'安排台',go:()=>openTab('home')},
       {key:'schedule',title:'安排日程',go:()=>openTab('schedule')});
-    for(const [id,title,ok] of [
-      ['moments','夜话与邂逅',true],['gather','夜聚',window.A5NightGather.available()],
-      ['free','自由之夜',window.A5Free.available()],['freeplay','自由场',window.A5FreePlay.available()]
-    ])if(ok)plays.push({key:id,title,go:()=>window.M3Desk.open(id)});
+    for(const [id,title,ok,note] of [
+      ['moments','夜话与邂逅',true,''],['gather','夜聚',window.A5NightGather.available(),''],
+      ['free','自由之夜',window.A5Free.available(),freeOn?'自由模式 · 开':''],
+      ['freeplay','自由场',window.A5FreePlay.available(),'']
+    ])if(ok)plays.push({key:id,title,note,go:()=>window.M3Desk.open(id)});
+    const anonCount=e&&a?window.AnonymousLedger?.countForPerson?.(e,a.id):0;
+    const marriage=e&&a?(e.state?.marriages||[]).find(m=>m&&!e.isMarriageArchived?.(m)&&[m.male?.id,m.female?.id].includes(a.id)):null;
+    const thirdCount=marriage?(window.HouseholdRelations?.getVisible?.(e,marriage)||[]).filter(r=>r&&r.state!=='hidden').length:0;
+    const outsideCases=e&&a?window.HouseholdRelations?.profileOutsideCases?.(e,a.id)||[]:[];
+    const pcCount=e&&a?window.PrivateCompanion?.count?.(e,a.id,{includeEnded:false})||0:0;
+    const neighborThreads=e&&a?(window.NeighborAffairs?.snapshot?.(e)?.threads||[]).filter(t=>t?.people?.some(p=>p.id===a.id)).length:0;
+    const ledgerNotes={
+      anonymous:Number.isSafeInteger(anonCount)&&anonCount>0?anonCount+' 次':'暂无',
+      outside:thirdCount>0?thirdCount+' 位':outsideCases.length>0?outsideCases.length+' 段':'暂无',
+      'private-companion':pcCount>0?pcCount+' 段':'暂无',
+      neighbors:neighborThreads>0?neighborThreads+' 段':'暂无'
+    };
     for(const [id,title] of [['anonymous','匿名者'],['outside','第三者'],['private-companion','私密伴侣'],['neighbors','友邻']]){
-      ledgers.push({key:id,title,go:()=>show(id)});
+      ledgers.push({key:id,title,note:ledgerNotes[id],go:()=>show(id)});
     }
     return {pending,plays,ledgers};
   }

@@ -343,6 +343,7 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .a5-legacy-list{display:grid;gap:8px;margin:10px 0}.a5-legacy-list div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;padding:10px 12px;border:1px solid #e3d2b4;border-radius:10px;background:#fffaf0}
 .a5-legacy-list dt{font-weight:700;color:#7a2a22}.a5-legacy-list dd{margin:0;color:#2c1a12;line-height:1.55;overflow-wrap:anywhere}
 .a5-legacy>p[role=status]:not(:empty){padding:10px 12px;border-radius:10px;background:#e2f1ec;color:#1d4a40;line-height:1.6}.a5-legacy .btn-primary{width:100%;min-height:48px;margin-top:10px}
+.a5-legacy-gen{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#f4e3c8;color:#7a2a22;font-size:12px;font-weight:700;vertical-align:middle}
 .a5-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}.a5-prints figure{display:grid;gap:6px;margin:0;padding:8px 8px 10px;background:#fffdf8;border:1px solid #e3d2b4;border-radius:6px;box-shadow:0 2px 6px rgba(60,30,20,.12)}
 .a5-print{display:block;width:100%;height:auto;border-radius:3px}.a5-prints figcaption strong,.a5-prints figcaption small{display:block;color:#2c1a12}.a5-prints figcaption small{color:#6b5140;font-size:12px}.a5-prints button{min-height:44px}
 .a5-tg-list .a5-cruise-guest{justify-content:flex-start;min-height:64px}.a5-tg-list .a5-cruise-guest small{display:block;max-width:none;margin-top:2px}

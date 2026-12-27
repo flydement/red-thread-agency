@@ -8,7 +8,7 @@
   // on 默认开启：到了扮演年龄上限就自动交接；at 为提前交接的年龄，0 表示不提前。
   function config(p){
     const r=p?.a5Legacy&&typeof p.a5Legacy==='object'?p.a5Legacy:{};
-    return {...r,on:r.on!==false,at:AGES.includes(r.at)?r.at:0,heir:typeof r.heir==='string'?r.heir:'',acts:whole(r.acts)};
+    return {...r,on:r.on!==false,at:AGES.includes(r.at)?r.at:0,heir:typeof r.heir==='string'?r.heir:'',acts:whole(r.acts),gen:whole(r.gen)||1};
   }
   // 能接班的子女：年满 18 岁、档案可见。还住在家里的，交接时才独立登记。
   function heirs(e,id){
@@ -17,7 +17,7 @@
       const st=F.status(e,row);if(!st.adult)return null;
       const person=st.grown?F.personFor(e,st.grown):null;
       if(person&&(!N().playable(person)||window.A5Residents?.canAct?.(e,person)===false||window.MonasticLife?.isUnavailable?.(e,person.id)))return null;
-      return {key:row.key,person,name:person?.name||row.child.nickname||'孩子',age:person?.age||Math.floor(F.age(e,row.child)/12)};
+      return {key:row.key,person,name:person?.name||row.child.nickname||'孩子',age:person?.age||Math.floor(F.age(e,row.child)/12),edu:person?.edu||'',job:person?.job||'',cash:person?whole(saved(e,person.id)?.personalBalance):0};
     }).filter(Boolean).sort((a,b)=>b.age-a.age||a.key.localeCompare(b.key));
   }
   const chosen=(e,id)=>{const list=heirs(e,id),want=config(saved(e,id)).heir;return list.find(h=>h.key===want)||list[0]||null;};
@@ -83,7 +83,7 @@
     for(const [other,gain] of g.ties){const k=JSON.stringify([b.id,other].sort());table[k]=Math.max(Number(table[k])||0,gain);}
     const got={money:g.money,homes:(g.home?1:0)+Math.max(0,g.unitsAdded),shops:g.shops.length,acts:g.acts,ties:g.ties.length};
     // 接班人已经过了约定年龄时改为到上限再交接，避免马上又传一代。
-    q.a5Legacy={...config(q),on:config(p).on,at:config(p).at>b.age?config(p).at:0,heir:'',acts:Math.max(config(q).acts,g.acts),from:{name:fromName,day:s.day,got}};
+    q.a5Legacy={...config(q),on:config(p).on,at:config(p).at>b.age?config(p).at:0,heir:'',acts:Math.max(config(q).acts,g.acts),gen:Math.max(whole(config(q).gen),config(p).gen+1),from:{name:fromName,day:s.day,got}};
     p.a5Legacy={...config(p),heir:'',acts:0,to:{name:b.name,day:s.day}};
     // 托管设置跟着交接，挂机不会断；自由模式要由新主角自己开启。
     const plans=s.autoPlans,plan=plans?.['p:'+fromId]||s.a5AutoPlay;
@@ -126,8 +126,8 @@
   }
   function summary(){
     const e=E(),a=N().actor();if(!a)return '';
-    const c=config(saved(e,a.id)),next=chosen(e,a.id);
-    return next?'接班人 '+next.name+(c.on?c.at?' · '+c.at+' 岁自动交接':' · 自动交接':' · 手动交接'):'还没有成年子女';
+    const c=config(saved(e,a.id)),next=chosen(e,a.id),gen=c.gen>1?'第 '+c.gen+' 代 · ':'';
+    return gen+(next?'接班人 '+next.name+(c.on?c.at?' · '+c.at+' 岁自动交接':' · 自动交接':' · 手动交接'):'还没有成年子女');
   }
   const upTo=(e,a)=>e.isSandbox?.()?window.A5Residents?.maxAge?.(e,a.id)||71:0;
   function render(body,ui,note='',sure=false){
@@ -141,10 +141,11 @@
       ['店铺',g.shops.length?g.shops.length+' 家，库存和员工照旧':'没有可以传下去的店铺'],
       ['口碑',g.acts?'带走一半资历，相当于上班或登台 '+g.acts+' 次':'还没有攒下资历'],
       ['人脉',g.ties.length?g.ties.length+' 位熟人，熟悉度按六成算':'还没有熟人']]:[];
-    body.innerHTML='<section class="a5-free a5-legacy"><p role="status" data-legacy-msg>'+esc(note)+'</p><h3>传给下一代</h3>'+
+    const heirMeta=h=>h.person?[h.edu,h.job,h.cash?'自有 '+cash(h.cash):'已独立'].filter(Boolean).join(' · '):'还住在家里';
+    body.innerHTML='<section class="a5-free a5-legacy"><p role="status" data-legacy-msg>'+esc(note)+'</p><h3>传给下一代'+(c.gen>1||c.from?'<span class="a5-legacy-gen">第 '+c.gen+' 代</span>':'')+'</h3>'+
       (c.from?'<p class="a5-free-last">第 '+Number(c.from.day)+' 天从'+esc(c.from.name)+'手里接过家业：'+esc(said(c.from.got||{}))+'。</p>':'')+
       '<p class="item-desc">选一位成年子女接着玩。'+esc(a.name)+'会留在县城，成为家里的长辈，之后仍可以在选人物里切回来。</p>'+
-      '<h4>谁来接班</h4>'+(list.length?'<div class="a5-free-guests">'+list.map(h=>'<label class="county-opt"><input type="radio" name="legacy-heir" data-legacy-heir="'+esc(h.key)+'" '+(h.key===next.key?'checked':'')+'>'+(h.person?window.A5Free?.face?.(h.person)||'':'<i class="a5-seal" aria-hidden="true">子</i>')+'<span>'+esc(h.name)+'<small>'+h.age+' 岁 · '+(h.person?'已独立':'还住在家里')+'</small></span></label>').join('')+'</div>':
+      '<h4>谁来接班</h4>'+(list.length?'<div class="a5-free-guests">'+list.map(h=>'<label class="county-opt"><input type="radio" name="legacy-heir" data-legacy-heir="'+esc(h.key)+'" '+(h.key===next.key?'checked':'')+'>'+(h.person?window.A5Free?.face?.(h.person)||'':'<i class="a5-seal" aria-hidden="true">子</i>')+'<span>'+esc(h.name)+'<small>'+h.age+' 岁 · '+esc(heirMeta(h))+'</small></span></label>').join('')+'</div>':
         '<p class="item-desc">'+(kids?'孩子还没满 18 岁，长大后就会出现在这里。':'还没有子女。成家生子后，孩子满 18 岁就能接班。')+'</p>')+
       '<h4>自动交接</h4><label class="county-opt"><input type="checkbox" data-legacy-on '+(c.on?'checked':'')+'><span>到了年龄自动交给接班人<small>没有指定时，由最年长的成年子女接手。全自动人生会接着运行</small></span></label>'+
       (c.on?window.A5Look.seg('data-legacy-at','什么时候交接',AGES.filter(n=>!n||!limit||n<limit).map(n=>[String(n),n?n+' 岁':limit?'到 '+limit+' 岁上限':'离世时']),String(c.at),esc):'<p class="item-desc">'+(limit?'到 '+limit+' 岁会结束扮演，需要重新选择人物。':'不会自动交接。')+'</p>')+
