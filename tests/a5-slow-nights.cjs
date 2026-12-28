@@ -17,7 +17,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     s.friends=[];s.marriages=[];s.privateCompanionThreads=[];s.neighborAffairs=[];s.day=40;s.period=2;N2.select(GameUI,'me');
     for(const x of s.members.slice(1)){N2.recognize(x);N2.gainRapport(x.id,50,{affection:false});}
     s.dating=[{id:'d1',male:me,female:s.members[1],affection:50,compatibility:80}];
-    const p=N2.profile('me');p.energy=90;p.energyDay=40;p.r4Housing88={home:'apartment',mode:'own',start:1,upgrades:{},lastRecovery:0};delete p.a5FreePlay;delete p.a5Trip;more(s,p);GameUI.closeModal?.();M3Desk.open('freeplay');
+    const p=N2.profile('me');p.energy=90;p.energyDay=40;p.personalBalance=5000;p.r4Housing88={home:'apartment',mode:'own',start:1,upgrades:{},lastRecovery:0};delete p.a5FreePlay;delete p.a5Trip;more(s,p);GameUI.closeModal?.();M3Desk.open('freeplay');
    };
    const rec=()=>N2.profile('me').a5FreePlay||{},count=()=>Number(M3Experience.count(e,'me')),ctx=()=>({day:e.state.day,a:N2.actor(),r:rec()}),love=()=>e.state.dating[0].affection;
    const play=id=>{if(!one('[data-freeplay-play]'))one('[data-freeplay-open]').click();return one('[data-freeplay-play="'+id+'"]');};
@@ -79,6 +79,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    run('bathCold',0,()=>{bath();const t=S.warmth(ctx(),'p0');for(const k of [0,1,2,3,4].filter(k=>k!==t).slice(0,3))press('pick',String(k));need(!has('end','stay')&&!has('end','wash'),'水凉了还能留下');need(!F.finish('bath',['p0'],['me','p0'],{picks:[t,t],end:'stay'}).ok,'伪造');press('end','bye');});
    seed((s,p)=>{delete p.r4Housing88;});o.noHome=F.finish('bath',['p0'],['me','p0'],{picks:[S.warmth(ctx(),'p0')],end:'stay'}).ok;
 
+   // the room: things are paid for once, tastes are learned and remembered
+   const R=A5FreeMore.nest,want=Object.fromEntries(Object.keys(R.SLOTS).map(s=>[s,R.taste('p0',s)])),price=s=>R.SLOTS[s].items[want[s]][1];
+   const stock=()=>{let paid=0;for(const s in want)if(price(s)){open('room');press('buy',s+':'+want[s]);paid+=price(s);}return paid;},lay=()=>{open('room');for(const s in want)set(s,want[s]);guests('p0');press('start');};
+   run('roomStay',1,()=>{const cash=N2.profile('me').personalBalance,paid=stock();need(cash-N2.profile('me').personalBalance===paid,'价钱不对');const s=Object.keys(want).find(price);if(s)need(!F.finish('room',[],['me'],{step:'buy',item:s+':'+want[s]}).ok,'买了两次');
+    lay();press('end','stay');nextDay();open('room');guests('p0');need(/你记得/.test(one('').innerText),'没有记住喜好');});
+   run('roomHold',0,()=>{stock();lay();press('end','hold');need(love()===54,'关系 '+love());});
+   run('roomMiss',0,()=>{const bad=Object.fromEntries(Object.keys(want).map(s=>[s,Object.keys(R.SLOTS[s].items).find(k=>k!==want[s])]));N2.profile('me').a5FreePlay={roomOwned:Object.entries(bad).map(x=>x.join(':'))};M3Desk.open('freeplay');open('room');for(const s in bad)set(s,bad[s]);guests('p0');press('start');need(!has('end','stay')&&!has('end','hold'),'不合心意也能留下');press('end','bye');});
+   seed((s,p)=>{p.personalBalance=10;});o.shop=[F.finish('room',[],['me'],{step:'buy',item:'light:candle'}).ok,F.finish('room',[],['me'],{step:'buy',item:'light:toString'}).ok,F.finish('room',['p0'],['me','p0'],{set:{light:'stars',sound:'jazz',cloth:'silk'},end:'stay'}).ok,N2.profile('me').personalBalance];
+
+   // the letter box
+   const boxOf=ids=>R.boxRounds(ctx(),ids),post=(ids,good)=>{open('box');guests(...ids);press('start');for(const r of boxOf(ids))press('pick',good?r.who:ids.find(x=>x!==r.who));};
+   run('boxStay',3,()=>{post(['p0','p1','p2'],true);press('end',String(boxOf(['p0','p1','p2'])[1].want));});
+   run('boxCold',0,()=>{const ids=['p0','p1'];post(ids,false);need(all('[data-more=end]').length===1,'没猜中也能挑');const rs=boxOf(ids);need(!F.finish('box',ids,['me',...ids],{picks:rs.map(r=>ids.find(x=>x!==r.who)),end:String(rs[0].want)}).ok,'伪造');press('end','bye');});
+   seed();o.boxOne=F.finish('box',['p0'],['me','p0'],{picks:['p0','p0','p0'],end:'bye'}).ok;
+
    // rules hold when the page is skipped
    const oilOf=(id,who,extra={})=>F.finish('oil',[id],who,{scent:fav,picks:S.oilRounds(ctx(),id).map(r=>r.best),end:'stay',...extra}).ok,diceOf=(ids,who)=>F.finish('dice',ids,who,{picks:S.diceRounds(ctx(),ids).map(r=>r.best),end:'stay'}).ok;
    seed();o.consent=[oilOf('p0',['me']),diceOf(['p0','p1'],['me','p0'])];o.minor=[oilOf('young',['me','young']),diceOf(['p0','young'],['me','p0','young'])];
@@ -91,10 +106,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed();open('oil');guests('p0');press('start');return o;
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
-  assert.equal(Object.keys(o.runs).length,20);delete o.runs;
-  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  assert.equal(Object.keys(o.runs).length,25);delete o.runs;
+  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
   if(process.env.SHOT){await page.locator('.a5-step-dots').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOT+width+'slow.png'});}
   assert.deepEqual(errors,[]);await page.close();
- }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, consent, ages, refusals, rollback and damaged data');
+ }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, consent, ages, refusals, rollback and damaged data');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

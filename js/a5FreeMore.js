@@ -26,8 +26,8 @@
   const spend=c=>N().setEnergy(c.a.id,Math.max(0,N().getEnergy(c.a.id)-3));
 
   /* ---------- 真心话大冒险 ---------- */
-  const TRUTH=['最近一次心跳加快，是因为谁？','说一件你一直没好意思开口的事。','第一次见到在座的人，你心里在想什么？','你觉得自己哪一刻最好看？','如果今晚不用回家，你想做什么？','你最怕被人看穿哪一点？'];
-  const DARE=['看着对方的眼睛，十秒不许笑。','在左手边那个人耳边说一句悄悄话。','用一个拥抱代替自我介绍。','闭上眼睛，让别人牵着走一圈。','给在座的一位整理一下衣领。','用三个词形容你此刻的心情，要慢慢说。'];
+  const TRUTH=['最近一次心跳加快，是因为谁？','说一件你一直没好意思开口的事。','第一次见到在座的人，你心里在想什么？','你觉得自己哪一刻最好看？','如果今晚不用回家，你想做什么？','你最怕被人看穿哪一点？','被吻在哪里，你会马上没了力气？','你做过最大胆的一次约会，是什么样的？','有没有哪个晚上，你到现在还会想起来？','你喜欢对方主动，还是自己主动？','说一样只要闻到就会心动的味道。','今天出门前，你有没有特意挑过里面穿什么？'];
+  const DARE=['看着对方的眼睛，十秒不许笑。','在左手边那个人耳边说一句悄悄话。','用一个拥抱代替自我介绍。','闭上眼睛，让别人牵着走一圈。','给在座的一位整理一下衣领。','用三个词形容你此刻的心情，要慢慢说。','让对方在你掌心写一句不敢说出口的话。','挑一个人，十秒之内靠到最近，不许碰到。','请人替你解开一颗扣子，或者替你扣上一颗。','闭上眼睛，猜是谁亲了你的手背。','和右手边的人喝一杯交杯酒。','用最慢的语速，叫三遍对方的名字。'];
   const MOODS=[
     {best:'dare',hint:['{x}往前坐了坐，眼睛亮亮的。','{x}卷起袖子：「来吧，我准备好了。」','{x}敲了敲桌子，催你快翻牌。']},
     {best:'truth',hint:['{x}捏着杯子，笑得有点不好意思。','{x}低头想了想，说今晚想聊点真的。','{x}把腿收到沙发上，声音放得很轻。']},
@@ -141,7 +141,10 @@
     dance:{name:'在客厅跳一支慢舞',home:true,line:'{x}踩了你三次，第四次索性站在了你的脚背上。'},
     phone:{name:'整晚谁也不看手机',close:true,line:'两部手机都关在抽屉里，{x}说原来一晚上这么长。'},
     lead:{name:'今晚全听对方安排',close:true,line:'{x}只说了一句「交给我」，后来的事你们都没有告诉别人。'},
-    slow:{name:'把灯调暗，慢慢来',close:true,line:'窗帘拉上，{x}先把灯调到最暗。这一晚谁都不着急。'}
+    slow:{name:'把灯调暗，慢慢来',close:true,line:'窗帘拉上，{x}先把灯调到最暗。这一晚谁都不着急。'},
+    whisper:{name:'只许说悄悄话的一晚',close:true,line:'整晚都没有人大声说过一个字，{x}的每一句都贴着你的耳朵。'},
+    dawn:{name:'天亮之前再来一次',close:true,line:'窗外刚有一点灰，{x}翻过身来，轻轻问你醒了没有。'},
+    shirt:{name:'穿对方的衬衫吃早饭',home:true,line:'{x}穿着你的衬衫煎蛋，袖子卷了三道，蛋还是煎糊了。'}
   };
   // remote：允许一方在外地，只用于通话和翻相册。
   function wishMates(core,c,remote=false){
@@ -218,9 +221,10 @@
   const far=window.A5FarNight?.({hash,at,person,name,seedOf,bond,tired,spend,btn,list,line,tip,mates:wishMates});
   // A5.179 精油、红绿灯、骰子和情书在 a5SlowNight.js，接法相同。
   const slow=window.A5SlowNight?.({hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending,mates:wishMates});
-  const extras=[far,slow].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
+  const nest=window.A5RoomNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.181 布置房间和幻想信箱
+  const extras=[far,slow,nest].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
   const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
-  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN};
+  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN};
   const run=(core,c,play,ids,consent,extra)=>RUN[play](core,c,ids,consent,extra);
 
   /* ---------- 界面 ---------- */
@@ -319,5 +323,5 @@
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,slow,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();
