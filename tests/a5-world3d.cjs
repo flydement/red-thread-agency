@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  try{await Promise.all([[390,844,2],[1280,800,1]].map(async([width,height,deviceScaleFactor])=>{
-  const page=await b.newPage({viewport:{width,height},deviceScaleFactor}),errors=[],libs=[];page.setDefaultTimeout(20000);let block=false;
+  const page=await b.newPage({viewport:{width,height},deviceScaleFactor}),errors=[],libs=[];page.setDefaultTimeout(60000);let block=false;
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().includes('three.module'))libs.push(r.url());});
   await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'&&!(block&&r.request().url().includes('three.module'))?r.continue():r.abort());
   const ready=()=>page.waitForFunction(()=>window.GameUI?.world&&window.A5World3D&&window.N2),live=on=>page.waitForFunction(x=>Boolean(A5World3D.view()?.active)===x,on);
@@ -18,7 +18,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   // nothing of ours may sit on the 2D picture
   assert.equal(await page.evaluate(()=>{const r=GameUI.world.canvas.getBoundingClientRect();let n=0;for(let i=1;i<20;i++)for(let j=1;j<12;j++)if(document.elementFromPoint(r.left+r.width*i/20,r.top+r.height*j/12)?.closest('.a5-3d-bar,.a5-3d-toggle'))n++;return n;}),0);
   await toggle.click();await live(true);assert.equal(await toggle.innerText(),'回到 2D');assert.equal(libs.length,1);
-  const settle=()=>page.waitForFunction(()=>{const v=A5World3D.view();return ['yaw','pitch','zoom'].every(k=>v.cam[k]===v.goal[k])&&!GameUI.world.player.walking&&!GameUI.world.player.pendingTarget;});
+  // a tap only sets where to walk; the walk itself starts with the next drawn frame, which can be late without a GPU
+  const settle=()=>page.waitForFunction(()=>{const v=A5World3D.view();return ['yaw','pitch','zoom'].every(k=>v.cam[k]===v.goal[k])&&!GameUI.world.player.walking&&!GameUI.world.player.pendingTarget&&Math.hypot(GameUI.world.player.tx-GameUI.world.player.x,GameUI.world.player.ty-GameUI.world.player.y)<=3.2;});
   const shot=async n=>{if(process.env.SHOT)await page.locator('.world-panel').screenshot({path:process.env.SHOT+n+width+'.png'});};
   await settle();await page.waitForTimeout(400);await shot('shop');
   // where something is on screen, in page pixels

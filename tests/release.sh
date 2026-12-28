@@ -29,8 +29,9 @@ run_one() {
   fi
 }
 export -f run_one
-# Walking in 3D advances per drawn frame, so without a GPU this one needs the machine to itself.
-ALONE='^tests/a5-world3d\.cjs$'
+# These two depend on the machine's speed and get it to themselves: walking in 3D advances per drawn frame,
+# and an unlimited run in a5-free is cut off by a time limit.
+ALONE='^tests/a5-(world3d|free)\.cjs$'
 grep -vE "$ALONE" "$work/list" | xargs -d '\n' -P "$JOBS" -I{} bash -c 'run_one "$1"' _ {}
 while read -r line; do run_one "$line"; done < <(grep -E "$ALONE" "$work/list")
 if [[ -s "$work/failed" ]]; then
