@@ -116,7 +116,15 @@
     rehearse:{name:'只差一场吻戏',set:'剧组收工了，两位主演留下来，对最后一场戏。',beats:[
       ['{x}合上剧本：「导演说，我们看起来不像相爱的人。」',['「是导演要求太高。」','「那是因为我一直在忍着。」','「换个演员吧。」'],1,'{x}手里的剧本掉在了地上。'],
       ['「那……从牵手开始？」{x}问。',['「从你看着我开始。」','「直接拍吧。」','「先对台词。」'],0,'你们对视了很久，久到忘了是谁先靠近的。'],
-      ['吻完了，{x}轻声说：「刚才好像没有人喊开始。」',['「那不算。」','「得补个镜头。」','「也没有人喊停。」'],2,'{x}伸手关掉了那盏最亮的灯。']]}
+      ['吻完了，{x}轻声说：「刚才好像没有人喊开始。」',['「那不算。」','「得补个镜头。」','「也没有人喊停。」'],2,'{x}伸手关掉了那盏最亮的灯。']]},
+    wedding:{name:'别人的婚礼',set:'老同学的婚礼散场了，两个旧日恋人，分到了同一层的客房。',beats:[
+      ['{x}靠在电梯里，领口别着的花歪了：「你今天……很好看。」',['「你喝多了。」','「你以前从来不说这种话。」','「新娘更好看。」'],1,'{x}低头笑了：「以前不敢。」'],
+      ['你的房门口，{x}没有走：「那时候分开，你怪过我吗？」',['「怪过。后来只剩下想了。」','「早忘了。」','「现在说这个做什么？」'],0,'走廊的灯灭了，{x}在黑暗里握住了你的手。'],
+      ['{x}把那朵花别到了你的衣襟上：「我可以进去坐坐吗？」',['「明天还要赶车。」','「房间很小。」','「可以。这一次，别再走了。」'],2,'门在身后合上，花瓣落了一地。']]},
+    florist:{name:'打烊后的花店',set:'快打烊的花店，最后一位客人，和一束没有写名字的花。',beats:[
+      ['{x}系着围裙抬起头：「这么晚了，花是送给谁的？」',['「随便包一束。」','「还没想好怎么开口的人。」','「同事。」'],1,'{x}挑花的手慢了下来。'],
+      ['{x}的指尖被刺扎了一下，渗出一点红。',['你把那根手指轻轻含住了一下。','你说店里应该有创可贴。','你问花多少钱。'],0,'{x}没有把手抽回去，耳朵红得像手里的那枝花。'],
+      ['花包好了，{x}递过来：「卡片上写什么名字？」',['「不用写。」','「写我的。」','「写你的。这束花，本来就是你的。」'],2,'{x}把门口的牌子翻到「休息」，拉下了卷帘。']]}
   };
   const LIMITS={talk:'只演戏，不过夜',stay:'演完再问一次，愿意就留下'};
   const roleText=(t,id)=>t.replaceAll('{x}',name(id));
@@ -241,9 +249,10 @@
   const nest=window.A5RoomNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.181 布置房间和幻想信箱
   const heat=window.A5HeatNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.183 输一件、贴身舞和忍一忍
   const tease=window.A5TeaseNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.184 藏起来的吻、心动拍卖和翻牌配对
-  const extras=[far,slow,nest,heat,tease].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
+  const glow=window.A5CandleNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.185 背上写字、关灯十秒和一支蜡烛
+  const extras=[far,slow,nest,heat,tease,glow].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
   const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
-  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN,...tease?.RUN};
+  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN,...tease?.RUN,...glow?.RUN};
   const run=(core,c,play,ids,consent,extra)=>RUN[play](core,c,ids,consent,extra);
 
   /* ---------- 界面 ---------- */
@@ -342,5 +351,5 @@
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,glow,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

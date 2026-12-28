@@ -124,6 +124,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    run('pairsMiss',0,()=>{const s=seek(),miss=Array.from({length:14},(_,i)=>i%2?s[2]:s[0]);begin('pairs');for(const k of miss)press('pick',String(k));need(!has('end','stay')&&!has('end','keep'),'没配上还能留下');need(!raw('pairs',['p0'],miss)&&!raw('pairs',['p0'],[s[0],s[0],s[2],s[2],s[4],s[4],s[6],s[6]])&&!raw('pairs',['p0'],s.slice(0,6)),'伪造');press('end','bye');});
    seed();o.tease=[F.finish('trail',['p0'],['me'],{picks:[spot()],end:'stay'}).ok,raw('trail',['young'],[T.hidden(ctx(),'young')]),F.finish('auction',duo,['me','p0'],{picks:best(),end:'stay'}).ok];
 
+   // writing on the back, ten dark seconds and one candle
+   const G=A5FreeMore.glow,words=()=>G.written(ctx(),'p0'),rawG=(id,ids,extra)=>F.finish(id,ids,['me',...ids],{end:'stay',...extra}).ok;
+   run('backStay',1,()=>{begin('backnote');for(const w of words())press('pick',w.ch);press('end','stay');});
+   run('backMiss',0,()=>{const miss=words().map(w=>w.options.find(k=>k!==w.ch));begin('backnote');for(const k of miss)press('pick',k);need(!has('end','stay')&&!rawG('backnote',['p0'],{picks:miss}),'没猜中还能留下');press('end','reply');need(love()===52,'关系 '+love());});
+   const trio=['p0','p1','p2'],dark=()=>{open('blackout');guests(...trio);press('start');};
+   run('darkStay',3,()=>{const {who,of}=G.room(ctx(),trio);need(new Set(Object.values(of).map(String)).size===3,'特征重复');dark();for(const id of trio)press('look','0:'+id);need(!all('[data-more=look]').length,'多看了一次');press('guess',who);press('end','stay');});
+   run('darkMiss',0,()=>{const {who}=G.room(ctx(),trio),wrong=trio.find(x=>x!==who);dark();press('guess',wrong);need(all('[data-more]').length===1,'认错还能留下');need(!rawG('blackout',trio,{picks:[],guess:wrong})&&!rawG('blackout',trio,{picks:['9:p0'],guess:who})&&!rawG('blackout',trio,{picks:[],guess:'me'}),'伪造');press('end','bye');});
+   const tries=ok=>{const p=G.plan(ctx(),'p0'),ks=Object.keys(p),goal=G.target(p),add=(s,k)=>s.reduce((n,x)=>n+p[x][k],0);for(let m=1;m<64;m++){const s=ks.filter((_,i)=>m>>i&1),t=add(s,'cost'),w=add(s,'warm');if(t<=10&&(ok?w>=goal&&s.every(k=>w-p[k].warm<goal):w<goal&&ks.every(k=>s.includes(k)||t+p[k].cost>10)))return s;}return null;};
+   run('candleStay',1,()=>{begin('candle');for(const k of tries(true))press('pick',k);press('end','stay');});
+   run('candleRelight',0,()=>{begin('candle');for(const k of tries(true))press('pick',k);press('end','relight');need(love()===52,'关系 '+love());});
+   run('candleOut',0,()=>{until(()=>tries(false));const s=tries(false);begin('candle');for(const k of s)press('pick',k);need(!has('end','stay')&&!has('end','relight'),'灭了还能留下');need(!rawG('candle',['p0'],{picks:s})&&!rawG('candle',['p0'],{picks:Object.keys(G.plan(ctx(),'p0'))}),'伪造');press('end','bye');});
+   o.reach=Array.from({length:60},(_,d)=>{const p=G.plan({...ctx(),day:d},'p0');return G.target(p)>0;}).every(Boolean);
+   seed();o.glow=[F.finish('backnote',['p0'],['me'],{picks:words().map(w=>w.ch),end:'stay'}).ok,rawG('backnote',['young'],{picks:G.written(ctx(),'young').map(w=>w.ch)}),F.finish('blackout',trio,['me','p0','p1'],{picks:[],guess:G.room(ctx(),trio).who,end:'stay'}).ok];
+
    // rules hold when the page is skipped
    const oilOf=(id,who,extra={})=>F.finish('oil',[id],who,{scent:fav,picks:S.oilRounds(ctx(),id).map(r=>r.best),end:'stay',...extra}).ok,diceOf=(ids,who)=>F.finish('dice',ids,who,{picks:S.diceRounds(ctx(),ids).map(r=>r.best),end:'stay'}).ok;
    seed();o.consent=[oilOf('p0',['me']),diceOf(['p0','p1'],['me','p0'])];o.minor=[oilOf('young',['me','young']),diceOf(['p0','young'],['me','p0','young'])];
@@ -136,10 +150,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed();open('oil');guests('p0');press('start');return o;
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
-  assert.equal(Object.keys(o.runs).length,39);delete o.runs;
-  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],tease:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  assert.equal(Object.keys(o.runs).length,46);delete o.runs;
+  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],tease:[false,false,false],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
   if(process.env.SHOT){await page.locator('.a5-step-dots').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOT+width+'slow.png'});}
   assert.deepEqual(errors,[]);await page.close();
- }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, consent, ages, refusals, rollback and damaged data');
+ }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, back writing, blackout, candle, consent, ages, refusals, rollback and damaged data');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
