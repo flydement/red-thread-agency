@@ -78,12 +78,25 @@
       '<p class="item-desc" data-a5-sb-shot>'+esc(snapshotText())+'</p>'+
       '<div class="a5-sb-main"><button type="button" class="btn-subtle" data-a5-sb-undo '+(step?'':'disabled')+'>'+(step?'撤销「'+esc(step.name)+'」':'没有可撤销的步骤')+'</button>'+
       '<button type="button" class="btn-jade" data-a5-sb-heal>恢复全城状态</button></div>'+
+      '<div class="a5-sb-main" aria-label="资源缓存"><button type="button" class="btn-subtle" data-a5-cache-refresh>刷新资源缓存</button><button type="button" class="btn-subtle" data-a5-cache-warm>预下载立绘和 3D</button></div>'+
+      '<p class="item-desc" data-a5-cache-status role="status">读取本地缓存…</p>'+
       '<input type="search" data-a5-sb-find placeholder="搜工具，如 天气、快进、警察" aria-label="搜索沙盒工具" value="'+esc(word)+'">'+
       '<div class="a5-sb-tabs" role="group" aria-label="工具分组">'+GROUPS.map(([id,name])=>'<button type="button" data-a5-sb-group="'+id+'">'+name+'</button>').join('')+'</div>'+
       '<p class="item-desc" data-a5-sb-none hidden>没有找到，换个词或选「全部」。</p>';
     (root.querySelector('.county-sandbox-tools')||notice).after(bar);
     bar.querySelector('[data-a5-sb-undo]').onclick=()=>{undo();};
     bar.querySelector('[data-a5-sb-heal]').onclick=()=>{mark('恢复全城状态');const out=restoreAll();ui.renderAll();ui.toast(out.msg,out.ok?'jade':'warn');ui.openSandboxModal();};
+    const cache=window.A5AssetCache,refreshCache=bar.querySelector('[data-a5-cache-refresh]'),warmCache=bar.querySelector('[data-a5-cache-warm]'),cacheNote=bar.querySelector('[data-a5-cache-status]');
+    const showCache=async()=>{
+      try{const info=await cache.status(),mb=v=>(v/1048576).toFixed(1);cacheNote.textContent='已缓存 '+info.count+' 项（'+mb(info.bytes)+' MB），常用资源 '+info.coreCount+'/'+info.coreTotal+' 项（全部约 '+mb(info.coreBytes)+' MB）。仅资源，不含存档。';}
+      catch{cacheNote.textContent='浏览器暂不支持资源缓存。';refreshCache.disabled=warmCache.disabled=true;}
+    };
+    const runCache=async fn=>{refreshCache.disabled=warmCache.disabled=true;try{await fn();}catch{cacheNote.textContent='资源缓存操作未完成，请检查网络或存储空间。';}finally{refreshCache.disabled=warmCache.disabled=false;}};
+    if(cache&&window.caches){
+      showCache();
+      refreshCache.onclick=()=>runCache(async()=>{await cache.clear();window.PortraitEngine?.retryFailedPortraits?.();await showCache();ui.toast('资源缓存已清理，下次使用自动下载；存档不受影响。','jade');});
+      warmCache.onclick=()=>runCache(async()=>{const result=await cache.warm((done,total,failed)=>cacheNote.textContent='预下载 '+done+'/'+total+' 项 · 失败 '+failed+' 项');await showCache();ui.toast(result.failed?'部分资源未下载，网络恢复后可重试。':'常用立绘、街景和 3D 已缓存。',result.failed?'warn':'jade');});
+    }else{cacheNote.textContent='资源缓存供 GitHub Pages 发布版使用。';refreshCache.disabled=warmCache.disabled=true;}
     bar.querySelector('[data-a5-sb-find]').oninput=ev=>{word=ev.target.value;filter(root);};
     for(const b of bar.querySelectorAll('[data-a5-sb-group]'))b.onclick=()=>{group=b.dataset.a5SbGroup;filter(root);};
     filter(root);

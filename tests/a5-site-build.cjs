@@ -31,6 +31,27 @@ const assert=require('node:assert/strict'),{execFileSync,spawn}=require('node:ch
   await page.evaluate(()=>caches.open('a5-app').then(c=>c.put(new URL('js/app-0000000000.js',location.href).href,new Response('old'))));
   await page.reload({waitUntil:'load'});await page.waitForFunction(()=>window.GameUI?.world);
   assert.equal(back.length,want);assert(back.every(Boolean),'joined files come from the device');assert.deepEqual(errors,[]);
+  // Immutable 3D, avatars and scenes are cached separately, by verified content hash.
+  const paths=['js/vendor/three/three.module.min.js','assets/portraits/unified/a56-f-guoren-1.webp','assets/scenes/teachers.jpg'];
+  const resources=await page.evaluate(paths=>paths.map(p=>A5AssetCache.url(p)),paths);
+  assert(resources.every(u=>/a5asset=[a-f0-9]{64}/.test(u)));
+  const readAssets=()=>page.evaluate(async urls=>Promise.all(urls.map(async u=>{const r=await fetch(u,{cache:'no-store'});return [r.ok,(await r.arrayBuffer()).byteLength];})),resources);
+  const online=await readAssets();assert(online.every(([ok,n])=>ok&&n>1000));
+  const info=await page.evaluate(()=>A5AssetCache.status());assert(info.count>=3&&info.bytes>600000);
+  await page.context().setOffline(true);
+  assert.deepEqual(await readAssets(),online,'three types are available without network, despite no-store request');
+  assert.equal(await page.evaluate(async u=>{try{const x=new URL(u);x.searchParams.set('a5asset','different-revision');await fetch(x,{cache:'no-store'});return false;}catch{return true;}},resources[1]),true,'older worker cannot return cached bytes for a different revision');
+  await page.context().setOffline(false);
+  // Cache refresh is a sandbox tool, and must not modify either save or other apps on the origin.
+  const saved=await page.evaluate(async()=>{await (await caches.open('separate-app-test')).put('/separate-app-test',new Response('keep'));GameUI.openSandboxModal();return {key:GameEngine.currentSaveKey(),bytes:localStorage.getItem(GameEngine.currentSaveKey())};});
+  await page.locator('[data-a5-cache-refresh]').click();
+  await page.waitForFunction(async()=>!(await A5AssetCache.status()).count);
+  assert.equal(await page.evaluate(async()=>await (await (await caches.open('separate-app-test')).match('/separate-app-test')).text()),'keep');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),saved.key),saved.bytes);
+  assert.deepEqual(await readAssets(),online,'refresh permits resources to be downloaded again');
+  await page.locator('[data-a5-cache-warm]').click();
+  await page.waitForFunction(async()=>{const s=await A5AssetCache.status();return s.coreCount===s.coreTotal;},null,{timeout:90000});
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),saved.key),saved.bytes,'warm does not write the save');
   // editing one file changes one joined script, so an update stays small
   const src=join(edit,'src'),next=join(edit,'next');mkdirSync(join(src,'assets'),{recursive:true});cpSync(join(root,'js'),join(src,'js'),{recursive:true});for(const f of readdirSync(root))if(/\.(html|css)$/.test(f))cpSync(join(root,f),join(src,f));
   appendFileSync(join(src,'js/m3Desk.js'),'\nwindow.a5BuildProbe=1;\n');execFileSync('node',[join(root,'tools/build-site.mjs'),src,next],{stdio:'ignore'});

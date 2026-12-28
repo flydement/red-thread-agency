@@ -2380,7 +2380,7 @@
         resolve(img);
       };
       img.onerror = () => resolve(null);
-      img.src = PHOTO_SCENES[id];
+      img.src = window.A5AssetCache?.url(PHOTO_SCENES[id]) || PHOTO_SCENES[id];
     }).finally(() => pendingPhotos.delete(id));
     pendingPhotos.set(id, request);
     return request;

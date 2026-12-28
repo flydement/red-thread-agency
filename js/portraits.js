@@ -21,6 +21,7 @@
   const TEMPLATE_FILES = Object.fromEntries(Object.keys(ATLAS).map(id=>[id,id==='m_station_site_worker'
     ? 'assets/portraits/unified/studio127-station-worker.webp?v=3127' : fallback[id[0]]]));
   const ATLAS_ROOT = 'assets/portraits/unified/';
+  const resourceUrl = path => window.A5AssetCache?.url(path) || path;
   const STYLE_CHOICES = [
     ['auto','按人物气质'], ['sweet','甜美可爱'], ['playful','俏皮灵动'], ['elegant','温婉优雅'],
     ['glam','明艳迷人'], ['retro','复古文艺'], ['smart','清爽利落'],
@@ -1228,7 +1229,7 @@
       const finish = ok => { request.ready = ok; request.failed = !ok; done(ok); queuePhotoRender(); };
       img.onload = () => finish(true);
       img.onerror = () => finish(false);
-      img.src = 'assets/portraits/masks/' + group + '.webp?v=a534';
+      img.src = resourceUrl('assets/portraits/masks/' + group + '.webp?v=a534');
     }
     return request;
   }
@@ -1441,7 +1442,7 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480"><rect width="360" height="480" fill="#eee4d8"/><circle cx="180" cy="150" r="88" fill="#ddd0c0"/><path d="M80 290Q80 205 180 205T280 290V330H80Z" fill="#ddd0c0"/><text x="180" y="185" font-size="34" text-anchor="middle" fill="#665747">${name}</text><text x="180" y="280" font-size="23" text-anchor="middle" fill="#665747">立绘暂不可用</text></svg>`);
   }
   function rawPortraitSource(key, char) {
-    if (key === "m_station_site_worker") return TEMPLATE_FILES[key];
+    if (key === "m_station_site_worker") return resourceUrl(TEMPLATE_FILES[key]);
     if (ATLAS[key] && !missingPhotos.has(key)) return LOADING_IMG;
     return unavailablePortrait(char);
   }
@@ -1520,7 +1521,7 @@
         const timer = setTimeout(() => finish(false), 20000);
         img.onload = () => finish(true);
         img.onerror = () => finish(false);
-        img.src = baseUrl + (number || retry ? '&retry=' + Date.now() + '-' + number : '');
+        img.src = resourceUrl(baseUrl + (number || retry ? '&retry=' + Date.now() + '-' + number : ''));
       };
       attempt(0);
     }
@@ -1576,7 +1577,7 @@
   }
 
   // Recover visible failed portraits when a mobile connection returns, without reloading the save.
-  window.addEventListener?.('online', () => {
+  function retryFailedPortraits() {
     const retried = new Set();
     for (const img of document.querySelectorAll('img[data-portrait-request]')) {
       const key = pendingPortraits.get(img.dataset.portraitRequest)?.key;
@@ -1586,7 +1587,9 @@
         loadAtlasTemplate(key, true);
       } else if (group && retried.has(group)) loadAtlasTemplate(key);
     }
-  });
+    return retried.size;
+  }
+  window.addEventListener?.('online', retryFailedPortraits);
   isPreloaded = true; // 统一图集均按需加载。
 
   // 对外统一接口：输出高清写实立绘 <img> 标签（首帧未解码完时先直接展示母版原图，零闪烁零卡通感）
@@ -1763,6 +1766,7 @@
     renderPortraitSVG,
     exactPortraitReady,
     loadExactPortrait,
+    retryFailedPortraits,
     getAvatarCanvasImage,
     getPixelSpriteSpec,
     nativeGlasses:id=>NATIVE_GLASSES_TEMPLATES.has(id),

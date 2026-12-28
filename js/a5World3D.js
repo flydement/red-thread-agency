@@ -2,7 +2,7 @@
 // A5.148 3D 试玩：县城地图和事务所。走动、点击、对话仍由 PixelWorld 负责，这里只换画面、镜头和点选。
 // 默认关闭；three.js 只在开启时下载。打不开或中途失去画面时自动回到 2D。
 (() => {
-  const LIB=new URL('vendor/three/three.module.min.js?v=r170',document.currentScript.src).href,KEY='a5.view3d';
+  const LIB_URL=new URL('vendor/three/three.module.min.js?v=r170',document.currentScript.src).href,LIB=window.A5AssetCache?.url(LIB_URL)||LIB_URL,KEY='a5.view3d';
   const LW=640,LH=360,STEP=7/164;
   let T=null,loading=null;
   const px2=x=>(x-320)/32,pz2=y=>(y-176)*STEP;
