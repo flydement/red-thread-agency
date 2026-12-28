@@ -5,6 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="r4-sync-api" content="" />
   <title>A5 · 红线事务所 · 临江县婚介所</title>
+  <script>
+  // 手机网络容易丢掉一两个文件，少一个游戏就起不来：先自动重开两次（下载好的会用缓存），还不行就给出提示和按钮。
+  (()=>{
+    'use strict';
+    const KEY='a5.load.retry',store=(v)=>{try{if(v===undefined)return Number(sessionStorage.getItem(KEY))||0;sessionStorage.setItem(KEY,v);return true;}catch{return v===undefined?9:false;}};
+    let failed=false,done=false,box=null;
+    const show=(text,retry)=>{
+      if(!document.body)return void document.addEventListener('readystatechange',()=>{if(!done||failed)show(text,retry);},{once:true});
+      if(!box){box=document.createElement('div');box.id='a5LoadNote';box.setAttribute('role','status');box.style.cssText='position:fixed;left:12px;right:12px;top:12px;z-index:2147483647;padding:12px 14px;border-radius:10px;background:#fffaf0;color:#2c1a12;border:1px solid #b8282d;font:15px/1.6 sans-serif;text-align:center';document.body.append(box);}
+      box.textContent=text;
+      if(retry){const b=document.createElement('button');b.type='button';b.textContent='重新加载';b.style.cssText='display:block;margin:8px auto 0;min-height:44px;padding:0 20px;border:0;border-radius:8px;background:#b8282d;color:#fff;font:inherit';b.onclick=()=>{store(0);location.reload();};box.append(b);}
+    };
+    addEventListener('error',e=>{
+      const t=e.target,file=t?.tagName==='SCRIPT'&&t.type!=='module'?t.src:t?.tagName==='LINK'&&t.rel==='stylesheet'?t.href:'';
+      if(done||failed||!file||new URL(file,location.href).origin!==location.origin)return;
+      failed=true;const n=store();
+      if(n<2&&store(n+1)){window.stop();setTimeout(()=>location.reload(),600*(n+1));}
+      else show('网络不稳定，有文件没有下载完，游戏暂时打不开。存档不受影响。',true);
+    },true);
+    setTimeout(()=>{if(!done&&!failed)show('正在加载，首次打开需要下载约 1.6 MB……');},4000);
+    setTimeout(()=>{if(!done&&!failed)show('网络较慢，仍在加载。可以继续等，或者重新加载。',true);},40000);
+    document.addEventListener('DOMContentLoaded',()=>{if(failed)return;done=true;store(0);box?.remove();});
+  })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="assets/r4-favicon.svg?v=r4.64" />
   <meta name="description" content="在南方临江小县城经营一间婚介所，走街串巷像素探访、看茶读懂人心、双向红绳牵线与婚后冷暖跟踪。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -63,7 +87,7 @@
           </g>
         </svg>
         <div class="brand-copy">
-          <span class="brand-title">红线事务所 <span id="gameVersion">A5.174 预览</span></span>
+          <span class="brand-title">红线事务所 <span id="gameVersion">A5.175 预览</span></span>
           <span id="rtSaveMode" class="county-mode" hidden>测试沙盒</span>
           <span class="brand-sub" id="topShopLevel">巷口小门面 · Lv.1 热心新红娘</span>
         </div>
@@ -385,7 +409,7 @@
   <script src="js/a5Finder.js?v=a5.170"></script>
   <script src="js/a5Match.js?v=a5.154"></script>
   <script src="js/a5World3D.js?v=a5.152"></script>
-  <script src="js/main.js?v=a5.174"></script>
+  <script src="js/main.js?v=a5.175"></script>
   <script src="js/m3101PersonPicker.js?v=m3.205"></script>
   <script src="js/m3103PortraitPicker.js?v=a5.104"></script>
   <script src="js/m3112LedgerPages.js?v=a5.34"></script>

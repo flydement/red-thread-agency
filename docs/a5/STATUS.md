@@ -1,11 +1,11 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.174。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.175。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
 
 ## A5.174 · 快捷入口与发布检查
 
 - 快捷条和列表各用各的属性，一个属性只指一处：今日行动 `data-r491-hero-action` / `data-r481-action`，自由场 `data-freeplay-quick` / `data-freeplay-play`，职业 `data-r486-quick` / `data-r486-pick`，工作台快捷钉 `data-r4101-pin` / `data-view-id`。新增快捷入口时照此办理。
-- `tests/release.sh` 并行跑 `r4-phase1.sh` 和 `r4-all.sh` 里的全部检查；新测试仍加进这两个脚本，会自动收进来。`JOBS` 可改并行数。
+- `tests/release.sh` 并行跑 `r4-phase1.sh` 和 `r4-all.sh` 里的全部检查；新测试仍加进这两个脚本，会自动收进来。`JOBS` 可改并行数。3D 测试靠逐帧走动，和别的检查抢 CPU 会超时，所以排在最后单独跑。
 - 私房写真自 A5.172 起可邀请任何认识的成年人，仍须对方亲自确认。
 
 ## A5.106 · 沙盒人口上限

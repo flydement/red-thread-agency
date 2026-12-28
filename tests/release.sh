@@ -29,7 +29,10 @@ run_one() {
   fi
 }
 export -f run_one
-xargs -d '\n' -P "$JOBS" -I{} bash -c 'run_one "$1"' _ {} < "$work/list"
+# Walking in 3D advances per drawn frame, so without a GPU this one needs the machine to itself.
+ALONE='^tests/a5-world3d\.cjs$'
+grep -vE "$ALONE" "$work/list" | xargs -d '\n' -P "$JOBS" -I{} bash -c 'run_one "$1"' _ {}
+while read -r line; do run_one "$line"; done < <(grep -E "$ALONE" "$work/list")
 if [[ -s "$work/failed" ]]; then
   echo "FAILED:"; sort "$work/failed"; exit 1
 fi
