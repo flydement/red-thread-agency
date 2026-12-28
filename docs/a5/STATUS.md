@@ -1,6 +1,11 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.175。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.176。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+
+## A5.176 · 加载速度
+
+- `tools/build-site.mjs` 按 STARTS 里的固定文件名分组合并，改一个文件只影响它所在的一组；改名或删除这些文件时要同步 STARTS。
+- 发布目录里的 `sw.js` 由构建生成，只缓存按内容命名的 `app-*.js/css`，不碰存档、`index.html` 和其他文件。源码目录直接打开时没有它。
 
 ## A5.174 · 快捷入口与发布检查
 

@@ -1,8 +1,8 @@
 'use strict';
 // Builds the published site into a temporary folder, then plays it: same version, same globals, far fewer requests.
-const assert=require('node:assert/strict'),{execFileSync,spawn}=require('node:child_process'),{mkdtempSync,readFileSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),{execFileSync,spawn}=require('node:child_process'),{appendFileSync,cpSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path'),{chromium}=require('playwright');
 (async()=>{
- const root=join(__dirname,'..'),out=mkdtempSync(join(tmpdir(),'a5-site-')),port=8779;
+ const root=join(__dirname,'..'),out=mkdtempSync(join(tmpdir(),'a5-site-')),edit=mkdtempSync(join(tmpdir(),'a5-edit-')),port=8779;
  execFileSync('node',[join(root,'tools/build-site.mjs'),root,out],{stdio:'inherit'});
  const server=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','-d',out],{stdio:'ignore'});
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
@@ -24,6 +24,17 @@ const assert=require('node:assert/strict'),{execFileSync,spawn}=require('node:ch
   // the 3D library is only fetched on demand, so make sure it was published where the joined script looks for it
   const lib=page.waitForResponse(r=>r.url().includes('three.module'));page.evaluate(()=>A5World3D.start()).catch(()=>{});if(await page.evaluate(()=>A5World3D.supported()))assert.equal((await lib).status(),200);else lib.catch(()=>{});
   assert(got.day&&got.saved);assert.deepEqual(errors,[]);
+  // a later visit reads the joined files from the device, even when the server would no longer send them
+  const joined=/\/app-[0-9a-f]{10}\.(js|css)$/,want=readdirSync(out).concat(readdirSync(join(out,'js'))).filter(f=>joined.test('/'+f)).length;
+  await page.waitForFunction(async n=>navigator.serviceWorker.controller&&(await (await caches.open('a5-app')).keys()).length===n,want);
+  const back=[];page.on('response',r=>{if(joined.test(r.url()))back.push(r.fromServiceWorker());});
+  await page.evaluate(()=>caches.open('a5-app').then(c=>c.put(new URL('js/app-0000000000.js',location.href).href,new Response('old'))));
+  await page.reload({waitUntil:'load'});await page.waitForFunction(()=>window.GameUI?.world);
+  assert.equal(back.length,want);assert(back.every(Boolean),'joined files come from the device');assert.deepEqual(errors,[]);
+  // editing one file changes one joined script, so an update stays small
+  const src=join(edit,'src'),next=join(edit,'next');mkdirSync(join(src,'assets'),{recursive:true});cpSync(join(root,'js'),join(src,'js'),{recursive:true});for(const f of readdirSync(root))if(/\.(html|css)$/.test(f))cpSync(join(root,f),join(src,f));
+  appendFileSync(join(src,'js/m3Desk.js'),'\nwindow.a5BuildProbe=1;\n');execFileSync('node',[join(root,'tools/build-site.mjs'),src,next],{stdio:'ignore'});
+  const names=d=>readdirSync(join(d,'js')).filter(f=>joined.test('/'+f)),old=new Set(names(out));assert.equal(names(next).filter(f=>!old.has(f)).length,1);
   console.log('PASS a5 site build ('+files.length+' script and style requests)');
- }finally{await browser.close();server.kill();rmSync(out,{recursive:true,force:true});}
+ }finally{await browser.close();server.kill();for(const d of [out,edit])rmSync(d,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1)});
