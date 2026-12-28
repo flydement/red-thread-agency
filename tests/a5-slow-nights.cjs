@@ -17,6 +17,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     s.friends=[];s.marriages=[];s.privateCompanionThreads=[];s.neighborAffairs=[];s.day=40;s.period=2;N2.select(GameUI,'me');
     for(const x of s.members.slice(1)){N2.recognize(x);N2.gainRapport(x.id,50,{affection:false});}
     s.dating=[{id:'d1',male:me,female:s.members[1],affection:50,compatibility:80}];
+    for(const x of s.members)delete N2.profile(x.id).health174; // each case starts healthy
     const p=N2.profile('me');p.energy=90;p.energyDay=40;p.personalBalance=5000;p.r4Housing88={home:'apartment',mode:'own',start:1,upgrades:{},lastRecovery:0};delete p.a5FreePlay;delete p.a5Trip;more(s,p);GameUI.closeModal?.();M3Desk.open('freeplay');
    };
    const rec=()=>N2.profile('me').a5FreePlay||{},count=()=>Number(M3Experience.count(e,'me')),ctx=()=>({day:e.state.day,a:N2.actor(),r:rec()}),love=()=>e.state.dating[0].affection;
@@ -110,6 +111,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    run('edgeBurst',0,()=>{begin('edge');const p=[];while(H.heatOf(ctx(),'p0',p).heat<100){p.push('kiss');press('pick','kiss');}need(all('[data-more]').length===1,'过头还能继续');for(const end of ['stay','tease'])need(!F.finish('edge',['p0'],['me','p0'],{picks:p,end}).ok,'直接提交也不行');need(!F.finish('edge',['p0'],['me','p0'],{picks:[...p,'breathe'],end:'stay'}).ok,'过头之后不能降回来');press('end','bye');});
    seed();o.heat=[F.finish('cards',['p0'],['me'],{picks:hands(),end:'stay'}).ok,F.finish('cards',['young'],['me','young'],{picks:hands(),end:'stay'}).ok,F.finish('slowdance',['p0'],['me','p0'],{picks:['left'],end:'stay'}).ok,F.finish('edge',['p0'],['me','p0'],{picks:['toString'],end:'bye'}).ok];
 
+   // hidden kiss, auction and matching pairs
+   const T=A5FreeMore.tease,duo=['p0','p1'],spot=()=>T.hidden(ctx(),'p0'),raw=(id,ids,picks,end='stay')=>F.finish(id,ids,['me',...ids],{picks,end}).ok;
+   run('trailStay',1,()=>{begin('trail');press('pick',String((spot()+1)%9));press('pick',String(spot()));press('end','stay');});
+   run('trailSwap',0,()=>{begin('trail');press('pick',String(spot()));press('end','swap');need(love()===52,'关系 '+love());});
+   run('trailMiss',0,()=>{const w=spot(),miss=[0,1,2,3,4,5].filter(k=>k!==w).slice(0,4);begin('trail');for(const k of miss)press('pick',String(k));need(all('[data-more]').length===1,'没找到还能留下');need(!raw('trail',['p0'],miss)&&!raw('trail',['p0'],[...miss,w])&&!raw('trail',['p0'],[w,(w+1)%9]),'伪造');press('end','bye');});
+   const best=()=>T.lots(ctx(),duo).map(l=>l.bid>4?0:l.bid>2?4:2),bids=ks=>{open('auction');guests(...duo);press('start');for(const k of ks)press('pick',String(k));};
+   run('auctionStay',2,()=>{bids(best());press('end','stay');});
+   run('auctionLose',0,()=>{bids([0,0,0]);need(!has('end','stay'),'没拍到也能留下');need(!raw('auction',duo,[6,6,6])&&!raw('auction',duo,[99,99,99])&&!raw('auction',['p0'],best()),'超出筹码');press('end','bye');});
+   const seek=()=>{const at={};T.board(ctx(),'p0').forEach((k,i)=>(at[k]||=[]).push(i));return Object.values(at).flat();};
+   run('pairsStay',1,()=>{begin('pairs');for(const k of seek())press('pick',String(k));press('end','stay');});
+   run('pairsMiss',0,()=>{const s=seek(),miss=Array.from({length:14},(_,i)=>i%2?s[2]:s[0]);begin('pairs');for(const k of miss)press('pick',String(k));need(!has('end','stay')&&!has('end','keep'),'没配上还能留下');need(!raw('pairs',['p0'],miss)&&!raw('pairs',['p0'],[s[0],s[0],s[2],s[2],s[4],s[4],s[6],s[6]])&&!raw('pairs',['p0'],s.slice(0,6)),'伪造');press('end','bye');});
+   seed();o.tease=[F.finish('trail',['p0'],['me'],{picks:[spot()],end:'stay'}).ok,raw('trail',['young'],[T.hidden(ctx(),'young')]),F.finish('auction',duo,['me','p0'],{picks:best(),end:'stay'}).ok];
+
    // rules hold when the page is skipped
    const oilOf=(id,who,extra={})=>F.finish('oil',[id],who,{scent:fav,picks:S.oilRounds(ctx(),id).map(r=>r.best),end:'stay',...extra}).ok,diceOf=(ids,who)=>F.finish('dice',ids,who,{picks:S.diceRounds(ctx(),ids).map(r=>r.best),end:'stay'}).ok;
    seed();o.consent=[oilOf('p0',['me']),diceOf(['p0','p1'],['me','p0'])];o.minor=[oilOf('young',['me','young']),diceOf(['p0','young'],['me','p0','young'])];
@@ -122,10 +136,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed();open('oil');guests('p0');press('start');return o;
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
-  assert.equal(Object.keys(o.runs).length,32);delete o.runs;
-  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  assert.equal(Object.keys(o.runs).length,39);delete o.runs;
+  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],tease:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
   if(process.env.SHOT){await page.locator('.a5-step-dots').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOT+width+'slow.png'});}
   assert.deepEqual(errors,[]);await page.close();
- }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, consent, ages, refusals, rollback and damaged data');
+ }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, consent, ages, refusals, rollback and damaged data');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

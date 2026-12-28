@@ -108,7 +108,15 @@
     train:{name:'夜行列车',set:'卧铺包厢，两个陌生人，明早在不同的站下车。',beats:[
       ['{x}从上铺探下头：「你也睡不着？」',['「车太晃了。」','「在想，上铺的人长什么样。」','「请小声一点。」'],1,'{x}顺着梯子爬了下来，坐到你的床沿上。'],
       ['火车钻进隧道，四周全黑了。{x}的手碰到了你的手。',['你没有躲，把手指扣了进去。','你去摸电灯开关。','你问隧道有多长。'],0,'隧道很长，你们却都觉得太短了。'],
-      ['「我明早六点下车。」{x}说。',['「那早点睡。」','「一路平安。」','「现在才十二点。」'],2,'{x}伸手拉上了包厢的门帘。']]}
+      ['「我明早六点下车。」{x}说。',['「那早点睡。」','「一路平安。」','「现在才十二点。」'],2,'{x}伸手拉上了包厢的门帘。']]},
+    spring:{name:'温泉旅馆',set:'山里的旅馆，深夜的露天汤池，只剩下两位客人。',beats:[
+      ['{x}隔着水汽看过来：「这么晚了，还有别人啊。」',['「我马上就走。」','「水还热着，不介意的话，一起泡一会儿？」','「你挡着月亮了。」'],1,'{x}往旁边让了让，水波一圈圈荡到你身上。'],
+      ['「你的肩膀很僵。」{x}的手停在水面上，「要我帮你按一下吗？」',['「要。轻一点，我怕自己出声。」','「不用，我赶时间。」','「你是师傅吗？」'],0,'{x}笑了，掌心带着泉水的温度落了下来。'],
+      ['{x}披上浴衣，腰带却怎么也系不好：「我的房间就在走廊尽头。」',['「我帮你叫服务员。」','「晚安。」','「那就别系了。我送你回去。」'],2,'走廊很长，木屐的声音响了一半，就停下来了。']]},
+    rehearse:{name:'只差一场吻戏',set:'剧组收工了，两位主演留下来，对最后一场戏。',beats:[
+      ['{x}合上剧本：「导演说，我们看起来不像相爱的人。」',['「是导演要求太高。」','「那是因为我一直在忍着。」','「换个演员吧。」'],1,'{x}手里的剧本掉在了地上。'],
+      ['「那……从牵手开始？」{x}问。',['「从你看着我开始。」','「直接拍吧。」','「先对台词。」'],0,'你们对视了很久，久到忘了是谁先靠近的。'],
+      ['吻完了，{x}轻声说：「刚才好像没有人喊开始。」',['「那不算。」','「得补个镜头。」','「也没有人喊停。」'],2,'{x}伸手关掉了那盏最亮的灯。']]}
   };
   const LIMITS={talk:'只演戏，不过夜',stay:'演完再问一次，愿意就留下'};
   const roleText=(t,id)=>t.replaceAll('{x}',name(id));
@@ -232,9 +240,10 @@
   const slow=window.A5SlowNight?.({hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending,night,mates:wishMates});
   const nest=window.A5RoomNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.181 布置房间和幻想信箱
   const heat=window.A5HeatNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.183 输一件、贴身舞和忍一忍
-  const extras=[far,slow,nest,heat].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
+  const tease=window.A5TeaseNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.184 藏起来的吻、心动拍卖和翻牌配对
+  const extras=[far,slow,nest,heat,tease].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
   const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
-  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN};
+  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN,...tease?.RUN};
   const run=(core,c,play,ids,consent,extra)=>RUN[play](core,c,ids,consent,extra);
 
   /* ---------- 界面 ---------- */
@@ -333,5 +342,5 @@
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

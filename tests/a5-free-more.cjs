@@ -18,6 +18,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     s.friends=[];s.marriages=[];s.privateCompanionThreads=[];s.neighborAffairs=[];s.day=40;s.period=2;N2.select(GameUI,'me');
     for(const x of s.members.slice(1)){N2.recognize(x);N2.gainRapport(x.id,50,{affection:false});}
     s.dating=[{id:'d1',male:me,female:s.members[1],affection:50,compatibility:80}];
+    for(const x of s.members)delete N2.profile(x.id).health174; // each case starts healthy
     const p=N2.profile('me');p.energy=90;p.energyDay=40;p.personalBalance=5000;p.r4Housing88={home:'apartment',mode:'own',start:1,upgrades:{},lastRecovery:0};
     delete p.a5FreePlay;delete p.a5Trip;more(s,p);GameUI.closeModal?.();M3Desk.open('freeplay');
    };
