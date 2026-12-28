@@ -18,6 +18,7 @@ node tests/a5-play-rounds.cjs
 node tests/a5-desk-counts.cjs
 node tests/a5-shell.cjs
 node tests/a5-load-retry.cjs
+node tests/a5-portrait-retry.cjs
 node tests/a5-life-hub.cjs
 node tests/a5-adult-desk-browser.cjs
 node tests/r4-74-town-browser.cjs

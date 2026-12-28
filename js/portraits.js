@@ -1435,10 +1435,15 @@
   const pendingPortraits = new Map();
   const LOADING_IMG = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20360%20480%22%3E%3Crect%20width=%22360%22%20height=%22480%22%20fill=%22%23eee4d8%22/%3E%3C/svg%3E';
 
-  function rawPortraitSource(key) {
+  // A failed atlas is not somebody else's face. Keep the saved identity and label the missing picture.
+  function unavailablePortrait(char) {
+    const name = Array.from(String(char?.name || '人物')).slice(0, 6).join('').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480"><rect width="360" height="480" fill="#eee4d8"/><circle cx="180" cy="150" r="88" fill="#ddd0c0"/><path d="M80 290Q80 205 180 205T280 290V330H80Z" fill="#ddd0c0"/><text x="180" y="185" font-size="34" text-anchor="middle" fill="#665747">${name}</text><text x="180" y="280" font-size="23" text-anchor="middle" fill="#665747">立绘暂不可用</text></svg>`);
+  }
+  function rawPortraitSource(key, char) {
     if (key === "m_station_site_worker") return TEMPLATE_FILES[key];
     if (ATLAS[key] && !missingPhotos.has(key)) return LOADING_IMG;
-    return TEMPLATE_FILES[key] || fallback[key?.[0]] || fallback.f;
+    return unavailablePortrait(char);
   }
 
   function refreshPendingPortraits() {
@@ -1448,8 +1453,14 @@
       const request = pendingPortraits.get(requestId);
       if (!request) continue;
       const { char, mood, isAvatar, key, styling } = request;
-      if (missingPhotos.has(key) || processedTemplates[key] && !maskWaiting(char, key, styling)) {
-        img.src = buildCompositeDataURL(char, mood, isAvatar, styling) || rawPortraitSource(key);
+      if (missingPhotos.has(key)) {
+        const src = rawPortraitSource(key, char);
+        if (img.getAttribute('src') !== src) img.src = src;
+        // Retain only connected failed-atlas requests so an online event can repair them in place.
+        if (atlasLoads.get(ATLAS[key]?.[0])?.failed) active.add(requestId);
+        else delete img.dataset.portraitRequest;
+      } else if (processedTemplates[key] && !maskWaiting(char, key, styling)) {
+        img.src = buildCompositeDataURL(char, mood, isAvatar, styling) || rawPortraitSource(key, char);
         delete img.dataset.portraitRequest;
       } else active.add(requestId);
     }
@@ -1463,36 +1474,55 @@
     if (!tile) return null;
     const group = tile[0];
     let request = atlasLoads.get(group);
-    if (retry && request?.failed) {
+    // A later render may retry an exhausted request after a cooldown, while previews can explicitly retry.
+    if (request?.failed && (retry || Date.now() - request.failedAt >= 30000)) {
       atlasLoads.delete(group);
       for (const id of missingPhotos) if (ATLAS[id]?.[0] === group) missingPhotos.delete(id);
       request = null;
+      retry = true;
     }
     if (missingPhotos.has(key)) return null;
     if (!request) {
-      const img = new Image();
       let done;
-      request = { img, ready:false, failed:false, pending:new Set(),
+      request = { img:null, ready:false, failed:false, failedAt:0, pending:new Set(),
         settled:new Promise(resolve => { done = resolve; }) };
       atlasLoads.set(group, request);
-      img.decoding = 'async';
-      const finish = ok => {
-        if (request.ready || request.failed) return;
-        clearTimeout(timer);
-        request.ready = ok;
-        request.failed = !ok;
-        for (const id of request.pending) {
-          if (ok) loadAtlasTemplate(id);
-          else missingPhotos.add(id);
-        }
-        request.pending.clear();
-        done(ok);
-        queuePhotoRender();
+      if (retry) for (const pending of pendingPortraits.values()) {
+        if (ATLAS[pending.key]?.[0] === group) request.pending.add(pending.key);
+      }
+      const baseUrl = ATLAS_ROOT + group + (group.startsWith('a56-') ? '.webp?v=a57' : ['summer63-local-men','summer63-west-men'].includes(group) ? '.webp?v=374' : group.startsWith('summer63-') ? '.webp?v=363' : group === 'studio127-station-worker' ? '.webp?v=3127' : group === 'redraw65-cast' ? '.webp?v=365' : group === 'studio90-india' ? '.webp?v=390' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364');
+      const attempt = number => {
+        const img = new Image();
+        request.img = img;
+        img.decoding = 'async';
+        let finished = false;
+        const finish = ok => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          img.onload = img.onerror = null;
+          if (!ok && number < 2) {
+            // Shared per atlas, not per person. A stale/late image cannot settle a newer attempt.
+            setTimeout(() => attempt(number + 1), 500 * (number + 1));
+            return;
+          }
+          request.ready = ok;
+          request.failed = !ok;
+          request.failedAt = ok ? 0 : Date.now();
+          for (const id of request.pending) {
+            if (ok) loadAtlasTemplate(id);
+            else missingPhotos.add(id);
+          }
+          request.pending.clear();
+          done(ok);
+          queuePhotoRender();
+        };
+        const timer = setTimeout(() => finish(false), 20000);
+        img.onload = () => finish(true);
+        img.onerror = () => finish(false);
+        img.src = baseUrl + (number || retry ? '&retry=' + Date.now() + '-' + number : '');
       };
-      const timer = setTimeout(() => finish(false), 20000);
-      img.onload = () => finish(true);
-      img.onerror = () => finish(false);
-      img.src = ATLAS_ROOT + group + (group.startsWith('a56-') ? '.webp?v=a57' : ['summer63-local-men','summer63-west-men'].includes(group) ? '.webp?v=374' : group.startsWith('summer63-') ? '.webp?v=363' : group === 'studio127-station-worker' ? '.webp?v=3127' : group === 'redraw65-cast' ? '.webp?v=365' : group === 'studio90-india' ? '.webp?v=390' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
+      attempt(0);
     }
     if (request.failed) {
       missingPhotos.add(key);
@@ -1545,6 +1575,18 @@
     });
   }
 
+  // Recover visible failed portraits when a mobile connection returns, without reloading the save.
+  window.addEventListener?.('online', () => {
+    const retried = new Set();
+    for (const img of document.querySelectorAll('img[data-portrait-request]')) {
+      const key = pendingPortraits.get(img.dataset.portraitRequest)?.key;
+      const group = ATLAS[key]?.[0];
+      if (group && atlasLoads.get(group)?.failed && !retried.has(group)) {
+        retried.add(group);
+        loadAtlasTemplate(key, true);
+      } else if (group && retried.has(group)) loadAtlasTemplate(key);
+    }
+  });
   isPreloaded = true; // 统一图集均按需加载。
 
   // 对外统一接口：输出高清写实立绘 <img> 标签（首帧未解码完时先直接展示母版原图，零闪烁零卡通感）
@@ -1555,9 +1597,9 @@
     const look = resolveLook(char);
     const composited = buildCompositeDataURL(char, mood, isAvatar, opts.styling);
     const key = look.templateId;
-    const src = composited || rawPortraitSource(key);
+    const src = composited || rawPortraitSource(key, char);
     let pending = '';
-    if (!missingPhotos.has(key) && ATLAS[key] && (!composited || maskWaiting(char, key, opts.styling))) {
+    if (ATLAS[key] && ((!missingPhotos.has(key) && (!composited || maskWaiting(char, key, opts.styling))) || atlasLoads.get(ATLAS[key][0])?.failed)) {
       const id = String(++portraitRequestId);
       pendingPortraits.set(id, { key, char, mood, isAvatar, styling:opts.styling });
       pending = ` data-portrait-request="${id}"`;
