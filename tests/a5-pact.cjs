@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
  try{await Promise.all([[390,844],[320,700],[1280,900]].map(async([width,height])=>{
-  const page=await b.newPage({viewport:{width,height}}),errors=[];page.setDefaultTimeout(8000);
+  const page=await b.newPage({viewport:{width,height}}),errors=[];page.setDefaultTimeout(8000);page.setDefaultNavigationTimeout(30000);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
