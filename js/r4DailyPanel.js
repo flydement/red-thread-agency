@@ -222,7 +222,7 @@
      autoLive&&'<span class="r491-pill is-live">全自动托管中</span>',
      freeLive&&'<span class="r491-pill is-rose">自由模式 · 开</span>'
    ].filter(Boolean).join('');
-   const heroLinks=`<div class="r491-hero-links"><button type="button" data-r481-action="autoplay">全自动人生</button>${a.age>=18?'<button type="button" data-r481-action="county65">临江生活簿</button>':''}<button type="button" data-r481-action="wallet">钱包流水</button></div>`;
+   const heroLinks=`<div class="r491-hero-links"><button type="button" data-r491-hero-action="autoplay">全自动人生</button>${a.age>=18?'<button type="button" data-r491-hero-action="county65">临江生活簿</button>':''}<button type="button" data-r491-hero-action="wallet">钱包流水</button></div>`;
    body.innerHTML=`<section class="r481-daily r491-action">
       <div class="r491-hero"><div><small>${visibleDate} · ${place}</small><h3>${esc(a.name)} · 今日行动</h3><p>${focusCount} 项今日重点${rewardCount?' · '+rewardCount+' 项可领取':''}</p>${heroPills?`<div class="r491-pills">${heroPills}</div>`:''}</div>
       ${heroLinks}
@@ -247,9 +247,9 @@
    };
    body.querySelectorAll('[data-r491-filter]').forEach(b=>b.onclick=()=>paint(b.dataset.r491Filter));
    actionQuery.oninput=()=>paint(currentFilter);body.querySelector('[data-r4101-action-clear]').onclick=()=>{actionQuery.value='';paint(currentFilter);};
-   body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{
+   body.querySelectorAll('[data-r481-action],[data-r491-hero-action]').forEach(b=>b.onclick=()=>{
      if(!valid())return;
-     const key=b.dataset.r481Action;
+     const key=b.dataset.r481Action||b.dataset.r491HeroAction;
      // Navigation opens a fresh panel and is safe after day rollover. A walking
      // route shortcut is tied to its old route snapshot; refresh it first.
      if(key.startsWith('stop')&&s.day!==renderedDay){daily(body,ui);ui.toast('走读路线已更新，请重新选择。','warn');return;}

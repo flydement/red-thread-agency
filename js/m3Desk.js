@@ -498,7 +498,7 @@
     const pins=pinIds.map(id=>tabs.find(p=>p.id===id)).filter(Boolean).slice(0,6);
     const pinBtn=p=>{
       const live=(p.id==='autoplay'&&autoOn)?' is-live':(p.id==='free'&&freeOn)?' is-live is-rose':'';
-      return `<button type="button" class="r4101-pin${live}" data-view-id="${p.id}" aria-pressed="${p===tab}">${esc(p.label)}</button>`;
+      return `<button type="button" class="r4101-pin${live}" data-r4101-pin="${p.id}" aria-pressed="${p===tab}">${esc(p.label)}</button>`;
     };
     return `<nav class="r4101-launchpad" aria-label="个人功能导航">
       <details class="r4101-catalog"><summary><span class="r4101-current"><small>当前功能</small><strong>${esc(tab.label)}</strong></span><em>换功能</em></summary>
@@ -516,9 +516,12 @@
       ${c.actorId?personalNav(tab,tabs):`<nav class="r4101-agency-nav" aria-label="县城功能导航"><div class="r4101-current"><span>当前功能</span><strong>${esc(tab.label)}</strong></div><div class="r4101-nav-grid">${tabs.map(p=>navButton(p,tab)).join('')}</div></nav>`}
       <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
-    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>{
-      if(board.isConnected&&current(c))open(btn.dataset.viewId);
+    board.querySelectorAll('[data-view-id],[data-r4101-pin]').forEach(btn=>btn.onclick=()=>{
+      if(board.isConnected&&current(c))open(btn.dataset.viewId||btn.dataset.r4101Pin);
     });
+    // 快捷钉只占一行，窄屏左右滑动；当前页的那一枚要露出来。
+    const pinRow=board.querySelector('.r4101-quick-pins'),pinned=pinRow?.querySelector('[aria-pressed=true]');
+    if(pinned)pinRow.scrollLeft+=pinned.getBoundingClientRect().right-pinRow.getBoundingClientRect().right;
     const search=board.querySelector('[data-r4101-find]');
     if(search)search.oninput=()=>{
       let total=0;

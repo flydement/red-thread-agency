@@ -1,6 +1,12 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.148。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.174。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+
+## A5.174 · 快捷入口与发布检查
+
+- 快捷条和列表各用各的属性，一个属性只指一处：今日行动 `data-r491-hero-action` / `data-r481-action`，自由场 `data-freeplay-quick` / `data-freeplay-play`，职业 `data-r486-quick` / `data-r486-pick`，工作台快捷钉 `data-r4101-pin` / `data-view-id`。新增快捷入口时照此办理。
+- `tests/release.sh` 并行跑 `r4-phase1.sh` 和 `r4-all.sh` 里的全部检查；新测试仍加进这两个脚本，会自动收进来。`JOBS` 可改并行数。
+- 私房写真自 A5.172 起可邀请任何认识的成年人，仍须对方亲自确认。
 
 ## A5.106 · 沙盒人口上限
 
@@ -57,7 +63,7 @@ A5.65–85 在 dev/a5-65-80 逐项提交。用 git log --oneline -- docs/a5/phas
 
 ## 下次继续
 
-1. 检查 A5 最新 SHA 的 regression 与 deploy / publish。开发机的 20 个非浏览器测试通过，本地缺少 Chromium。
+1. 检查 A5 最新 SHA 的 regression 与 deploy / publish。本地有 Chromium 时先跑 `tests/release.sh`。
 2. 优先抽查跨月长档收支、个人与共用钱包、旧档多学科报名和 320 像素窄屏操作。历史失败测试另行清理。
 3. 每步单独提交到开发分支并同步记录。最后才合入 A5 触发自动部署。
 
@@ -67,7 +73,7 @@ A5.45–59 的计划已全部完成，其后按玩家要求继续加功能。
 
 未列入发布检查的旧测试约有 130 项失败，多数因为功能后来有意改动，仍待逐项更新。
 
-发布前跑 `tests/r4-all.sh` 里的全部检查。版本号要同时改 `index.html` 和 `js/r4.mjs`。
+发布前跑 `tests/release.sh`。版本号要同时改 `index.html` 和 `js/r4.mjs`。
 
 ## 已完成
 

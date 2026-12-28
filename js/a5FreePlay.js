@@ -579,7 +579,7 @@
     const hero=`<div class="a5g-hero"><div><h3>自由场</h3><small>当前可玩 ${playableIds.length} / ${ids.length} 项${going.length?' · 进行中 '+going.length+' 项':''}</small></div><span class="a5g-state${used?' is-off':''}">${used?'今日已结算':'今日可结算'}</span></div>`;
     const afterPeer=st.play!=='photo'&&PLAYS.photo&&c.r.photoDay!==c.day&&used?lastCrew(c).map(person).find(p=>p&&!block(c,p,true)):null;
     const afterPhotoBar=afterPeer?`<div class="a5g-quick" style="margin:6px 0"><button type="button" class="btn-subtle" data-freeplay-after-photo="${esc(afterPeer.id)}">📸 事后约拍私房写真 · 邀 ${esc(afterPeer.name)}</button></div>`:'';
-    const quickStrip=quickPlays.length>1?`<div class="r486-quick-pills" aria-label="快捷切换玩法">${quickPlays.map(id=>`<button type="button" class="r486-qpill${id===st.play?' is-on':''}${going.includes(id)?' is-cur':''}" data-freeplay-play="${id}">${PLAYS[id].name}${going.includes(id)?' · 续':''}</button>`).join('')}</div>`:'';
+    const quickStrip=quickPlays.length>1?`<div class="r486-quick-pills" aria-label="快捷切换玩法">${quickPlays.map(id=>`<button type="button" class="r486-qpill${id===st.play?' is-on':''}${going.includes(id)?' is-cur':''}" data-freeplay-quick="${id}">${PLAYS[id].name}${going.includes(id)?' · 续':''}</button>`).join('')}</div>`:'';
     const guestTools=s.pick&&guests.length?`<div class="a5g-quick" style="margin:4px 0 6px"><button type="button" class="btn-subtle" data-freeplay-auto ${st.ids.length>=Math.min(max,guests.length)?'disabled':''}>一键速选</button>${st.ids.length?'<button type="button" class="btn-subtle" data-freeplay-clear>清空已选</button>':''}</div>`:'';
     body.innerHTML='<section class="a5-free a5-freeplay">'+hero+top+afterPhotoBar+'<p class="item-desc">每位参与者须年满 18 岁，并且亲自确认。在读的 18–20 岁角色不能参加。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+quickStrip+chooser+
       (s.why?'<p class="a5-free-last">'+esc(s.why)+'</p>':'')+(s.text?'<p class="a5-free-last">'+esc(s.text)+'</p>':'')+
@@ -598,7 +598,7 @@
       for(const b of body.querySelectorAll('[data-freeplay-tab]'))b.setAttribute('aria-pressed',String(b===x));
       for(const g of body.querySelectorAll('[data-freeplay-group]'))g.hidden=g.dataset.freeplayGroup!==x.dataset.freeplayTab;
     });
-    bind('[data-freeplay-play]','onclick',x=>{render(body,ui,'',{play:x.dataset.freeplayPlay});up();});
+    bind('[data-freeplay-play],[data-freeplay-quick]','onclick',x=>{render(body,ui,'',{play:x.dataset.freeplayPlay||x.dataset.freeplayQuick});up();});
     bind('[data-freeplay-after-photo]','onclick',x=>{render(body,ui,'',{play:'photo',more:{peer:x.dataset.freeplayAfterPhoto}});up();});
     bind('[data-freeplay-held]','onclick',x=>render(body,ui,'',{play:x.dataset.freeplayHeld}));
     bind('[data-freeplay-clear]','onclick',()=>go({ids:[]}));

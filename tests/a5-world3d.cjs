@@ -1,5 +1,5 @@
 'use strict';
-// A5.148 3D trial: off by default, same clicks and walking as 2D, camera, unsupported streets, reload and every fallback.
+// A5.148 3D trial: off by default, same clicks and walking as 2D, camera, streets, reload and every fallback.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
@@ -45,9 +45,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await tap((v,id)=>{const p=v.place(GameUI.world.mapNodes.find(x=>x.id===id));return {x:p.x,y:p.y+26};},'film_studio');await page.waitForFunction(()=>hits.length);assert.deepEqual(await hits(),['go:film_studio']);
   await page.evaluate(()=>{GameEngine.state.period=2;GameUI.world.rebuildEntities();});await page.waitForFunction(()=>A5World3D.view().period===2);await page.waitForTimeout(300);await shot('night');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  // other streets stay 2D, then 3D comes back by itself
-  await page.evaluate(()=>GameUI.world.setMode('scene','market'));await live(false);assert.match(await toggle.getAttribute('title'),/只有 2D/);assert(!await page.locator('.a5-3d-bar').isVisible());assert(!await page.locator('#world3d').isVisible());
-  await page.evaluate(()=>GameUI.world.setMode('scene','shop'));await live(true);
+  // since A5.151 other streets are 3D too, each with its own set, and the agency comes back unchanged
+  for(const id of ['market','shop']){
+   await page.evaluate(x=>GameUI.world.setMode('scene',x),id);await page.waitForFunction(x=>{const v=A5World3D.view();return v?.active&&v.key==='scene:'+x&&v.stage===v.stages[v.key];},id);
+   assert.equal(await toggle.innerText(),'回到 2D');assert(await page.locator('.a5-3d-bar').isVisible());assert(await page.locator('#world3d').isVisible());
+  }
   // remembered after a reload; turning it off is remembered too
   await page.reload({waitUntil:'domcontentloaded'});await ready();await page.waitForFunction(()=>A5World3D.view());
   await page.evaluate(()=>{GameUI.closeModal?.();document.querySelectorAll('dialog[open]').forEach(d=>d.close());GameUI.world.setMode('scene','shop');});await live(true);
@@ -57,6 +59,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   // so does a failed download
   block=true;await page.reload({waitUntil:'domcontentloaded'});await ready();assert.equal(await page.evaluate(()=>A5World3D.start()),false);assert.equal(await toggle.innerText(),'3D 试玩');assert.equal(await page.locator('#world3d').count(),0);
   assert.deepEqual(errors,[]);await page.close();
- }));console.log('PASS a5 world 3d: default off, taps, walking, camera, map, 2D streets, reload and fallbacks');
+ }));console.log('PASS a5 world 3d: default off, taps, walking, camera, map, 3D streets, reload and fallbacks');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

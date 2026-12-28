@@ -4,11 +4,6 @@ on:
   push:
     branches: ["A5"]
   workflow_dispatch:
-    inputs:
-      run_tests:
-        description: "同时运行完整 Chromium 回归测试"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -18,14 +13,13 @@ permissions:
 
 jobs:
   regression:
-    if: github.event_name == 'workflow_dispatch' && inputs.run_tests == true
     concurrency:
       group: a5-regression-${{ github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,11 +42,12 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8768/ -o /dev/null
-          bash tests/r4-phase1.sh
-          bash tests/r4-all.sh
+          bash tests/release.sh
           ESBUILD_HOME="$RUNNER_TEMP/a5-tests" node tests/a5-site-build.cjs
 
   deploy:
+    # 测试不过就不发布，手动运行也一样。在别的分支手动运行只测试、不发布。
+    needs: regression
     if: github.ref == 'refs/heads/A5'
     concurrency:
       group: pages

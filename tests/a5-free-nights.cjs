@@ -33,21 +33,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   });
   const photo=await page.evaluate(()=>{
    const o={},far=A5FreeMore.far,shoot=(theme,light,good)=>{W.open('photo');W.set('theme',theme);W.set('light',light);W.press('start');for(const r of far.photoRounds(W.ctx(),'p0'))W.press('pick',good?r.best:['near','turn','rest'].find(k=>k!==r.best));};
-   W.seed(s=>{s.dating=[];});o.alone=W.play('photo').disabled;
+   // since A5.172 any adult you know may be asked, not only a partner
+   W.seed(s=>{s.dating=[];s.members=s.members.slice(0,1);});o.alone=W.play('photo').disabled;W.seed(s=>{s.dating=[];});o.single=W.play('photo').disabled;
    W.seed();let c=W.count();shoot('rain','back',true);W.press('end','stay');o.stay=[W.count()-c,W.rec().photos.length,W.rec().photos[0].score,GameEngine.state.dating[0].affection>50];
    o.again=A5FreePlay.finish('photo',[],['me','p0'],{peer:'p0',theme:'rain',light:'back',picks:['near','near','near'],end:'keep'}).ok;
    W.jump(1);c=W.count();shoot('river','side',false);o.cold=W.all('[data-more=end]').map(x=>x.dataset.v);W.press('end','drop');o.drop=[W.count()-c,W.rec().photos.length];
    W.jump(1);W.open('photo');W.set('theme','dance');W.set('light','lamp');W.press('start');W.press('pick','near');W.press('stop');o.stop=[W.rec().photos.length,W.rec().photoDay===GameEngine.state.day];
    const good={peer:'p0',theme:'dance',light:'lamp',end:'keep'};
-   o.cheat=[A5FreePlay.finish('photo',[],['me','p1'],{...good,peer:'p1',picks:['near','near','near']}).ok,A5FreePlay.finish('photo',[],['me'],{...good,picks:['near','near','near']}).ok,A5FreePlay.finish('photo',[],['me','p0'],{...good,picks:['near']}).ok];
+   o.cheat=[A5FreePlay.finish('photo',[],['me','nobody'],{...good,peer:'nobody',picks:['near','near','near']}).ok,A5FreePlay.finish('photo',[],['me'],{...good,picks:['near','near','near']}).ok,A5FreePlay.finish('photo',[],['me','p0'],{...good,picks:['near']}).ok];
    shoot('dance','lamp',true);W.press('end','keep');
    // the same album from the partner's side, hidden after a break-up
    N2.select(GameUI,'p0');M3Desk.open('freeplay');W.open('photo');o.shared=W.all('.a5-prints figure').length;W.press('erase');o.erased=N2.profile('me').a5FreePlay.photos.length;
    GameEngine.state.dating=[];M3Desk.open('freeplay');o.gone=W.all('.a5-prints figure').length;
-   W.seed(s=>{s.members[1].age=17;});o.minor=[W.play('photo').disabled,A5FreePlay.finish('photo',[],['me','p0'],{...good,picks:['near','near','near']}).ok];
+   // someone who is not a partner: never without their own yes, and never under 18
+   const ask=who=>A5FreePlay.finish('photo',[],who,{...good,peer:'p1',picks:['near','near','near']}).ok;
+   W.seed();o.known=[ask(['me']),ask(['me','p1']),W.rec().photos.length];W.seed(s=>{s.members[2].age=17;});o.young=ask(['me','p1']);
+   W.seed(s=>{for(const x of s.members.slice(1))x.age=17;});o.minor=[W.play('photo').disabled,A5FreePlay.finish('photo',[],['me','p0'],{...good,picks:['near','near','near']}).ok];
    W.seed();W.open('photo');return o;
   });
-  assert.deepEqual(photo,{alone:true,stay:[1,1,4,true],again:false,cold:['keep','drop'],drop:[0,1],stop:[1,false],cheat:[false,false,false],shared:2,erased:1,gone:0,minor:[true,false]});
+  assert.deepEqual(photo,{alone:true,single:false,stay:[1,1,4,true],again:false,cold:['keep','drop'],drop:[0,1],stop:[1,false],cheat:[false,false,false],shared:2,erased:1,gone:0,known:[false,true,1],young:false,minor:[true,false]});
   await shot('photo');
   const call=await page.evaluate(()=>{
    const o={},far=A5FreeMore.far,s=()=>GameEngine.state;

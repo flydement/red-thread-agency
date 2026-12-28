@@ -18,14 +18,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    });
    const workbench=page.locator('#m3Desk');assert(await workbench.isVisible());if(width<=900)assert(await workbench.evaluate(el=>el.getBoundingClientRect().height>=44&&el.getBoundingClientRect().width>=44));await workbench.click();
    const board=page.locator('#m3Board'),fit=async()=>assert(await board.evaluate(e=>e.scrollWidth<=e.clientWidth+2),'overflow '+width);
+   // the directory line, then one line of pins that scrolls sideways instead of wrapping
+   const oneLine=()=>board.locator('.r4101-launchpad').evaluate(e=>{
+    const h=x=>x.getBoundingClientRect(),pins=[...e.querySelectorAll('.r4101-pin')],row=h(e.querySelector('.r4101-quick-pins')),now=pins.find(x=>x.getAttribute('aria-pressed')==='true');
+    return h(e.querySelector('.r4101-catalog')).height<=60&&h(e).height<=100&&pins.length>1&&new Set(pins.map(x=>Math.round(h(x).top))).size===1&&(!now||h(now).left>=row.left-1&&h(now).right<=row.right+1);
+   });
    const state=()=>page.evaluate(()=>JSON.stringify(GameEngine.state));const before=await state();
-   assert(await board.locator('.r4101-launchpad').evaluate(e=>e.getBoundingClientRect().height<=60),'one line at the top');
+   assert(await oneLine(),'one line at the top');
    await fit();assert(await board.locator('.r4101-current').innerText().then(x=>x.includes('今日行动')));
    await board.locator('.r4101-catalog summary').click();
    await board.locator('[data-r4101-find]').fill('职业');
    assert(await board.locator('[data-view-id=career]').isVisible());assert(!(await board.locator('[data-view-id=housing]').isVisible()));
    await board.locator('[data-r4101-find]').fill('找不到的项目');assert(await board.locator('[data-r4101-no-match]').isVisible());
-   await board.locator('[data-r4101-find]').fill('');await board.locator('[data-view-id=career]').click();assert(await board.locator('.r486-career').isVisible());await fit();assert(await board.locator('.r4101-launchpad').evaluate(e=>e.getBoundingClientRect().height<=60),'one line on every page');
+   await board.locator('[data-r4101-find]').fill('');await board.locator('[data-view-id=career]').click();assert(await board.locator('.r486-career').isVisible());await fit();assert(await oneLine(),'one line on every page');
    await board.locator('[data-view-id=daily]').click();
    await board.locator('[data-r491-filter=done]').click();assert(await board.locator('[data-r481-action=todo]').isVisible());
    assert(!(await board.locator('[data-r481-action=budget]').isVisible()));
