@@ -1,0 +1,85 @@
+'use strict';
+// A5.179 oil, traffic lights, dice and seven letters: played by clicks, with consent, ages, refusals and rollback.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
+ try{for(const [width,height] of [[320,700],[1280,900]]){
+  const page=await b.newPage({viewport:{width,height}}),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+  await page.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.GameUI?.world&&window.A5FreeMore?.slow&&window.A5FreePlay);
+  const o=await page.evaluate(()=>{
+   const e=GameEngine,o={runs:{},wide:[]},S=A5FreeMore.slow,F=A5FreePlay,one=q=>document.querySelector('.a5-freeplay '+q),all=q=>[...document.querySelectorAll('.a5-freeplay '+q)];
+   const mk=(id,name,g)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender:g}),id,name,gender:g,age:30,job:'教师',orientation:'bisexual',status:'single',arrested:false,needsParentConfirm:false,countyHouseholdPressure:false,privateDailyIntimacyPreference:true,anonymousPreference:true,n2TalkPreference:true});
+   const seed=(more=()=>{})=>{
+    e.enterSandbox('fresh');const s=e.state;CountyChronicle.setAdults(e,true);const me=mk('me','本人甲','M');
+    s.members=[me];for(let i=0;i<4;i++)s.members.push(mk('p'+i,'友人'+i,i%2?'M':'F'));s.members.push({...mk('young','青年戊','F'),age:17});
+    s.friends=[];s.marriages=[];s.privateCompanionThreads=[];s.neighborAffairs=[];s.day=40;s.period=2;N2.select(GameUI,'me');
+    for(const x of s.members.slice(1)){N2.recognize(x);N2.gainRapport(x.id,50,{affection:false});}
+    s.dating=[{id:'d1',male:me,female:s.members[1],affection:50,compatibility:80}];
+    const p=N2.profile('me');p.energy=90;p.energyDay=40;delete p.a5FreePlay;delete p.a5Trip;more(s,p);GameUI.closeModal?.();M3Desk.open('freeplay');
+   };
+   const rec=()=>N2.profile('me').a5FreePlay||{},count=()=>Number(M3Experience.count(e,'me')),ctx=()=>({day:e.state.day,a:N2.actor(),r:rec()}),love=()=>e.state.dating[0].affection;
+   const play=id=>{if(!one('[data-freeplay-play]'))one('[data-freeplay-open]').click();return one('[data-freeplay-play="'+id+'"]');};
+   const open=id=>{const x=play(id);if(x.disabled)throw Error(id+' 不能选 '+x.innerText);x.click();};
+   const guests=(...ids)=>{for(const id of ids)all('[data-freeplay-guest]').find(x=>x.dataset.freeplayGuest===id).click();};
+   const has=(key,v)=>all('[data-more='+key+']').some(x=>x.dataset.v===v&&!x.disabled);
+   const press=(key,v)=>{const x=all('[data-more='+key+']').find(q=>v===undefined||q.dataset.v===v);if(!x)throw Error('没有 '+key+' '+v+'：'+one('')?.parentElement?.innerText);if(x.disabled)throw Error('不能点 '+x.innerText);x.click();const m=document.getElementById('m3Board');if(m.scrollWidth>m.clientWidth+2)o.wide.push(key+v);return one('[data-freeplay-msg]').innerText;};
+   const set=(k,v)=>one('[data-more-set='+k+'][data-freeplay-pick='+v+']').click();
+   const nextDay=(n=1)=>{const s=e.state;s.day+=n;s.period=2;const p=N2.profile('me');p.energy=60;p.energyDay=s.day;M3Desk.open('freeplay');};
+   const run=(name,add,fn)=>{let error='',was=0;try{seed();was=count();fn();}catch(x){error=x.message;}o.runs[name]=[error,count()-was,add];};
+   const need=(ok,why)=>{if(!ok)throw Error(why);};
+   const until=ok=>{for(let i=0;i<80&&!ok();i++)nextDay();need(ok(),'没有等到合适的一天');};
+
+   // oil
+   const oil=(scent,good=true)=>{open('oil');set('scent',scent);guests('p0');press('start');for(const r of S.oilRounds(ctx(),'p0'))press('pick',good?r.best:['soft','firm','hold','ask'].find(k=>k!==r.best));};
+   const fav=S.favorite('p0'),other=Object.keys(S.SCENTS).find(k=>k!==fav);
+   run('oilStay',1,()=>{oil(fav);const m=press('end','stay');need(rec().scents.p0===fav&&/最喜欢/.test(m),'没有记住香');nextDay();open('oil');guests('p0');need(/你记得/.test(one('').innerText),'没有提示记住的香');});
+   run('oilSleep',0,()=>{oil(other);press('end','sleep');need(love()===52,'关系 '+love());need(!rec().scents.p0,'不该记住');need(F.finish('oil',['p0'],['me','p0'],{}).ok===false,'同一天又做');});
+   run('oilCold',0,()=>{oil(other,false);need(!has('end','stay')&&!has('end','sleep'),'没放松也能留下');press('end','bye');});
+   run('oilStop',0,()=>{open('oil');guests('p0');press('start');press('pick','soft');press('stop');need(!rec().oil,'停下不该算做过');});
+
+   // traffic lights
+   const lights=(role,picks)=>{open('signal');set('role',role);guests('p0');press('start');for(const k of picks)press('pick',k);};
+   const signs=()=>S.signalRounds(ctx(),'p0').map(r=>r.best);
+   run('signalStay',1,()=>{lights('lead',signs());press('end','stay');});
+   run('signalHold',0,()=>{lights('lead',signs());press('end','hold');need(love()===52,'关系 '+love());});
+   run('signalRed',0,()=>{
+    until(()=>signs().includes('red'));const at=signs().indexOf('red'),picks=signs().slice(0,at).concat('green');lights('lead',picks);
+    need(all('[data-more]').length===1&&has('end','bye'),'闯了红灯还能继续');const try2=end=>F.finish('signal',['p0'],['me','p0'],{role:'lead',picks,end}).ok;need(!try2('stay')&&!try2('hold'),'直接提交也不行');
+    const was=love();press('end','bye');need(love()===was&&rec().signal===e.state.day,'闯红灯不加关系');});
+   run('signalFollow',1,()=>{lights('follow',['green','yellow','green','yellow','green']);press('end','stay');});
+   run('signalOwnRed',0,()=>{lights('follow',['green','red']);need(!has('end','stay'),'自己说停还能留下');need(!F.finish('signal',['p0'],['me','p0'],{role:'follow',picks:['green','red'],end:'stay'}).ok,'直接提交也不行');press('end','hold');});
+
+   // dice
+   const dice=(ids,good)=>{open('dice');guests(...ids);press('start');for(const r of S.diceRounds(ctx(),ids))press('pick',good?r.best:['full','soft','skip'].find(k=>k!==r.best));};
+   run('diceGroup',3,()=>{dice(['p0','p1','p2'],true);press('end','stay');});
+   run('diceCold',0,()=>{dice(['p1'],false);need(!has('end','stay'),'气氛不够也能留下');press('end','bye');});
+
+   // seven letters
+   const write=good=>{open('letters');const x=S.noteOf(ctx(),'p0');press('write',good?x.best:['tease','sweet','blank'].find(k=>k!==x.best));};
+   run('lettersFull',1,()=>{for(let i=0;i<7;i++){if(i)nextDay();write(true);need(!all('[data-more=write]').length,'一晚写了两张');need(has('meet','hug')===i>=2,'见面时间不对 '+i);}
+    need(rec().letters.heat===14&&rec().letters.nights===7,'心跳不对');nextDay();open('letters');need(!all('[data-more=write]').length,'第八张');const m=press('meet','close');need(/订成一本/.test(m)&&rec().letters===null&&rec().lettersTotal===1&&love()===58,'没有收尾 '+love());});
+   run('lettersHug',0,()=>{for(let i=0;i<3;i++){if(i)nextDay();write(false);}need(!has('meet','close')&&!F.finish('letters',[],['me','p0'],{step:'meet',close:true}).ok,'心跳不够');press('meet','hug');need(love()===53,'关系 '+love());});
+   run('lettersDrop',0,()=>{write(true);press('drop');need(rec().letters===null,'没有收起');});
+   run('lettersRules',0,()=>{const f=x=>F.finish('letters',[],['me','p0'],x).ok;need(!f({step:'meet',close:false}),'没写就见面');e.state.period=0;need(!f({peer:'p0',tone:'sweet'}),'白天也能写');e.state.period=2;need(!F.finish('letters',[],['me','p1'],{peer:'p1',tone:'sweet'}).ok,'写给了别人');need(f({peer:'p0',tone:'sweet'})&&!f({peer:'p0',tone:'sweet'}),'一晚两张');nextDay(15);open('letters');need(!all('[data-more=meet],[data-more=drop]').length,'过期还在');});
+
+   // rules hold when the page is skipped
+   const oilOf=(id,who,extra={})=>F.finish('oil',[id],who,{scent:fav,picks:S.oilRounds(ctx(),id).map(r=>r.best),end:'stay',...extra}).ok,diceOf=(ids,who)=>F.finish('dice',ids,who,{picks:S.diceRounds(ctx(),ids).map(r=>r.best),end:'stay'}).ok;
+   seed();o.consent=[oilOf('p0',['me']),diceOf(['p0','p1'],['me','p0'])];o.minor=[oilOf('young',['me','young']),diceOf(['p0','young'],['me','p0','young'])];
+   seed(s=>{s.members[2].privateDailyIntimacyPreference=false;});o.unwilling=oilOf('p1',['me','p1']);
+   seed(s=>{s.members[1].age=17;});o.minorMate=play('letters').disabled;
+   seed();o.forged=[F.finish('oil',['p0'],['me','p0'],{scent:'x',picks:[],end:'stay'}).ok,F.finish('dice',['p0'],['me','p0'],{picks:['full','full','full','constructor'],end:'stay'}).ok,F.finish('signal',['p0'],['me','p0'],{role:'follow',picks:['green'],end:'stay'}).ok];
+   const snap=()=>JSON.stringify([e.state.m36Experience,rec(),love()]),was=snap(),w=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('full');};o.rollback=[oilOf('p0',['me','p0']),F.finish('letters',[],['me','p0'],{peer:'p0',tone:'sweet'}).ok,snap()===was];e.writeLiveSave=w;
+   seed((s,p)=>{p.a5FreePlay={letters:{peer:'p0',from:'x',heat:99},scents:['bad'],oil:1};});open('letters');o.damaged=has('write','sweet');open('oil');
+   o.scripts=Object.values(A5FreeMore.SCRIPTS).every(s=>s.beats.length===3&&s.beats.every(x=>x[1].length===3&&[0,1,2].includes(x[2])));
+   seed();open('oil');guests('p0');press('start');return o;
+  });
+  for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
+  assert.equal(Object.keys(o.runs).length,15);delete o.runs;
+  assert.deepEqual(o,{wide:[],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  if(process.env.SHOT){await page.locator('.a5-step-dots').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOT+width+'slow.png'});}
+  assert.deepEqual(errors,[]);await page.close();
+ }console.log('PASS a5 slow nights: oil, lights, dice, letters, consent, ages, refusals, rollback and damaged data');
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

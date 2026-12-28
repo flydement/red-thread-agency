@@ -79,7 +79,19 @@
     tailor:{name:'裁缝与主顾',set:'老式裁缝铺，最后一次试衣。',beats:[
       ['{x}拿着软尺：「抬一下手，可以吗？」',['「可以，你慢慢量。」','「差不多就行。」','「你自己估一下。」'],0,'软尺绕过来的时候，{x}的动作很轻。'],
       ['「这里要不要收一点？」{x}隔着布料比了比。',['「随便。」','「听你的，你比我更懂这件衣服。」','「不收，浪费布。」'],1,'{x}抿着嘴笑，用粉笔画了一道细线。'],
-      ['{x}退后一步打量你：「好了。舍得脱下来吗？」',['「多少钱？」','「帮我包起来。」','「你帮我，我就舍得。」'],2,'{x}把软尺挂回脖子上，先去拉上了窗帘。']]}
+      ['{x}退后一步打量你：「好了。舍得脱下来吗？」',['「多少钱？」','「帮我包起来。」','「你帮我，我就舍得。」'],2,'{x}把软尺挂回脖子上，先去拉上了窗帘。']]},
+    mask:{name:'假面舞会',set:'满屋子的人都戴着面具，说好了十二点以前谁也不许问名字。',beats:[
+      ['{x}隔着面具打量你：「你怎么一个人站在这儿？」',['「在等一个不问我名字的人。」','「鞋子磨脚。」','「你是谁？」'],0,'{x}笑了一声，把手递到你面前。'],
+      ['舞曲慢下来，{x}的手停在你的腰后：「可以再近一点吗？」',['「踩到我了。」','「可以，你带着我。」','「先说你叫什么。」'],1,'{x}收紧了手臂，下巴轻轻蹭过你的鬓角。'],
+      ['钟敲了十二下。{x}摸着面具的系带：「你来，还是我来？」',['「我还没喝够。」','「都别摘了。」','「我来，你闭上眼睛。」'],2,'系带松开，面具落在地上，谁也没有去捡。']]},
+    inn2:{name:'客栈的最后一间房',set:'大雪封山，客栈只剩一间房、一床被子。',beats:[
+      ['{x}抱着被子站在门口：「掌柜说，只剩这一间了。」',['「那你睡走廊。」','「进来吧，先把手烤暖。」','「多少钱一晚？」'],1,'{x}把冻红的手伸到炉边，肩膀挨着你的肩膀。'],
+      ['灯芯跳了一下。{x}说：「中间放一碗水，谁也不许过界。」',['「好，水洒了算谁的？」','「我睡觉不老实。」','「不用这么麻烦。」'],0,'{x}认真想了想，说：「算先动心的那个。」'],
+      ['半夜，{x}轻声说：「碗里的水……我喝了。」',['「明天再倒一碗。」','「你渴了？」','「那就没有界了。你冷不冷？」'],2,'{x}没有回答，掀开被角，往你这边挪了过来。']]},
+    portrait:{name:'画家与模特',set:'阁楼画室，北窗的光，一把旧椅子。',beats:[
+      ['{x}捏着炭笔：「你觉得怎么坐舒服，就怎么坐。」',['「要坐多久？」','「你看着我，我就知道怎么坐了。」','「快点画。」'],1,'{x}的笔停了一下，才落到纸上。'],
+      ['「领口……可以松一颗扣子吗？光会好看一点。」{x}没有走过来。',['「画脸就行。」','「你自己想象。」','「可以。你来，还是我来？」'],2,'{x}擦干净手上的炭灰，才走到你面前。'],
+      ['画完了，{x}却把画布转了过去：「画得不像。」',['「哪里不像？你靠近点，再看看。」','「浪费我一下午。」','「那重画。」'],0,'{x}弯下腰来，炭灰蹭到了你的脸颊上。']]}
   };
   const LIMITS={talk:'只演戏，不过夜',stay:'演完再问一次，愿意就留下'};
   const roleText=(t,id)=>t.replaceAll('{x}',name(id));
@@ -196,14 +208,16 @@
   const line=t=>'<p class="a5-tg-line">'+t+'</p>',tip=t=>'<p class="item-desc">'+t+'</p>';
   // A5.147 写真、夜话和邮轮在 a5FarNight.js，共用这里的小工具。
   const far=window.A5FarNight?.({hash,at,person,name,seedOf,bond,tired,spend,btn,list,line,tip,mates:wishMates});
-  if(far)Object.assign(PLAYS,far.PLAYS);
-  const isFar=play=>Boolean(far&&Object.hasOwn(far.PLAYS,play));
-  const RUN={dare,role,blind,wish,inn,...far?.RUN};
+  // A5.179 精油、红绿灯、骰子和情书在 a5SlowNight.js，接法相同。
+  const slow=window.A5SlowNight?.({hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending,mates:wishMates});
+  const extras=[far,slow].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
+  const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
+  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN};
   const run=(core,c,play,ids,consent,extra)=>RUN[play](core,c,ids,consent,extra);
 
   /* ---------- 界面 ---------- */
   function stage(core,c,play,st){
-    if(isFar(play))return far.stage(core,c,play,st);
+    if(extraOf(play))return extraOf(play).stage(core,c,play,st);
     const m=st.more||{};
     if(['dare','role','blind'].includes(play))return m.on?{mount:true,fixed:m.ids}:{mount:true,mates:true,pick:play==='blind'?2:1,only:play==='role'};
     if(play==='wish'){
@@ -219,7 +233,7 @@
   const farewell=(ready,used,good,bad)=>line(ready?good:bad)+list((ready?btn('end','stay','请每个人再确认一次，留下来',used?'今天的亲密结算已经用过':'每人经历 +1，熟悉度 +2',used):'')+btn('end','bye','道晚安','不记经历，熟悉度 +'+(ready?2:1)));
   // 返回当前这一步的内容；按钮统一走 press()。
   function panel(core,c,play,st,esc){
-    if(isFar(play))return far.panel(core,c,play,st,esc);
+    if(extraOf(play))return extraOf(play).panel(core,c,play,st,esc);
     const m=st.more||{},used=c.r.intimateDay===c.day,ids=m.ids||[],picks=m.picks||[],n=picks.length,E=t=>esc(t);
     const dots=(doneCount,total,lbl)=>'<div class="a5-step-dots" aria-label="'+lbl+'" style="margin-bottom:6px">'+Array.from({length:total},(_,i)=>'<span class="'+(i<doneCount?'is-done':i===doneCount?'is-now':'')+'">'+(i+1)+'</span>').join('')+'</div>';
     if(['dare','role','blind'].includes(play)&&!m.on){
@@ -269,7 +283,7 @@
   }
   // 返回 {more} 表示进入下一步，返回 {ids,who,extra} 表示交给 finish。
   function press(core,c,play,st,key,v){
-    if(isFar(play))return far.press(core,c,play,st,key,v);
+    if(extraOf(play))return extraOf(play).press(core,c,play,st,key,v);
     const m=st.more||{},go=(more,msg='')=>({more:{...m,...more},msg}),picks=m.picks||[];
     if(key==='start')return {more:{on:true,ids:st.ids,picks:[],script:m.script||'reunion',limit:m.limit||'talk'},msg:''};
     if(key==='ready')return go({ready:true});
@@ -292,10 +306,10 @@
   }
   // Home needs only the status. Keep partner names and selections in the play itself.
   function continuing(c,id,core){
-    if(isFar(id))return far.continuing(core,c,id);
+    if(extraOf(id))return extraOf(id).continuing(core,c,id);
     if(id==='wish')return Boolean(wishOf(c));
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,slow,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

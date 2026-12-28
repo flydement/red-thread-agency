@@ -509,7 +509,7 @@
     return {why:'暂不可用'};
   }
   // 每种玩法一个字的小印章，和安排台一致。
-  const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉',photo:'影',call:'话',cruise:'船'};
+  const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉',photo:'影',call:'话',cruise:'船',oil:'香',signal:'灯',dice:'骰',letters:'笺'};
   const seal=id=>SEALS[id]||PLAYS[id].name[0];
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
   // 别的页面可以指定下一次打开时选中哪种玩法（可选附带初始状态，例如事后指定写真对象）。

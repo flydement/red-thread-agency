@@ -1,6 +1,10 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.178。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.179。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+
+## A5.179 · 慢慢玩新增四种
+
+js/a5SlowNight.js 管精油之夜、红绿灯、心跳骰子和七夜情书，接法和 a5FarNight.js 相同，须在 a5FreeMore.js 之前加载。情书进度存在 a5FreePlay.letters，14 天内有效；记住的香存在 a5FreePlay.scents。再加这类玩法时，在 a5FreeMore.js 的 extras 里登记，并在 a5FreePlay.js 的 SEALS 加一个字。回归见 tests/a5-slow-nights.cjs。
 
 ## A5.178 · 静态资源本地缓存
 
