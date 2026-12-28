@@ -52,13 +52,14 @@
     return ending(core,c,'dare',ids,consent,extra,heat>=DARE_NEED,'气氛还没到，今晚先到这里。','最后一张牌翻过去，灯也调暗了。每个人都重新说了愿意。','牌收进盒子里，大家约好下次再来。');
   }
   // 三种聚会玩法共用的收场：留下记经历，道别只加熟悉度。
+  const night=window.A5NightScene?.({hash,at,name}); // A5.182 留下来之后的夜色
   function ending(core,c,play,ids,consent,extra,ready,cold,stayMsg,byeMsg,more){
     if(extra.stay&&!ready)return fail(cold);
     const low=tired(c);if(low)return fail(low);
     let notes=[];
     return core.act(c,{ids,consent,intimate:Boolean(extra.stay),settle:Boolean(extra.stay),key:play,ask:extra.stay?'留下前须每个人都重新确认。':'',
       apply:list=>{if(!extra.stay)spend(c);for(const p of list.slice(1))N().gainRapport(p.id,ready?2:1,{affection:false});notes=more?.(list)||[];},
-      save:()=>extra.save||{},msg:()=>[extra.stay?stayMsg:byeMsg,...notes].join(' '),err:'保存失败，今晚没有生效。'});
+      save:()=>extra.save||{},msg:()=>[extra.stay?stayMsg:byeMsg,...(extra.stay&&night?[night.scene(c.day,play,ids)]:[]),...notes].join(' '),err:'保存失败，今晚没有生效。'});
   }
 
   /* ---------- 角色扮演夜 ---------- */
@@ -220,7 +221,7 @@
   // A5.147 写真、夜话和邮轮在 a5FarNight.js，共用这里的小工具。
   const far=window.A5FarNight?.({hash,at,person,name,seedOf,bond,tired,spend,btn,list,line,tip,mates:wishMates});
   // A5.179 精油、红绿灯、骰子和情书在 a5SlowNight.js，接法相同。
-  const slow=window.A5SlowNight?.({hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending,mates:wishMates});
+  const slow=window.A5SlowNight?.({hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending,night,mates:wishMates});
   const nest=window.A5RoomNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.181 布置房间和幻想信箱
   const extras=[far,slow,nest].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
   const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
@@ -323,5 +324,5 @@
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

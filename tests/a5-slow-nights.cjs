@@ -34,8 +34,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    // oil
    const oil=(scent,good=true)=>{open('oil');set('scent',scent);guests('p0');press('start');for(const r of S.oilRounds(ctx(),'p0'))press('pick',good?r.best:['soft','firm','hold','ask'].find(k=>k!==r.best));};
    const fav=S.favorite('p0'),other=Object.keys(S.SCENTS).find(k=>k!==fav);
-   run('oilStay',1,()=>{oil(fav);const m=press('end','stay');need(rec().scents.p0===fav&&/最喜欢/.test(m),'没有记住香');nextDay();open('oil');guests('p0');need(/你记得/.test(one('').innerText),'没有提示记住的香');});
-   run('oilSleep',0,()=>{oil(other);press('end','sleep');need(love()===52,'关系 '+love());need(!rec().scents.p0,'不该记住');need(F.finish('oil',['p0'],['me','p0'],{}).ok===false,'同一天又做');});
+   run('oilStay',1,()=>{oil(fav);const m=press('end','stay');need(m.includes(A5FreeMore.night.scene(e.state.day,'oil',['p0'])),'没有夜色');need(rec().scents.p0===fav&&/最喜欢/.test(m),'没有记住香');nextDay();open('oil');guests('p0');need(/你记得/.test(one('').innerText),'没有提示记住的香');});
+   run('oilSleep',0,()=>{oil(other);need(!press('end','sleep').includes(A5FreeMore.night.scene(e.state.day,'oil',['p0'])),'没留下也写了夜色');need(love()===52,'关系 '+love());need(!rec().scents.p0,'不该记住');need(F.finish('oil',['p0'],['me','p0'],{}).ok===false,'同一天又做');});
    run('oilCold',0,()=>{oil(other,false);need(!has('end','stay')&&!has('end','sleep'),'没放松也能留下');press('end','bye');});
    run('oilStop',0,()=>{open('oil');guests('p0');press('start');press('pick','soft');press('stop');need(!rec().oil,'停下不该算做过');});
 
@@ -94,6 +94,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    run('boxCold',0,()=>{const ids=['p0','p1'];post(ids,false);need(all('[data-more=end]').length===1,'没猜中也能挑');const rs=boxOf(ids);need(!F.finish('box',ids,['me',...ids],{picks:rs.map(r=>ids.find(x=>x!==r.who)),end:String(rs[0].want)}).ok,'伪造');press('end','bye');});
    seed();o.boxOne=F.finish('box',['p0'],['me','p0'],{picks:['p0','p0','p0'],end:'bye'}).ok;
 
+   // night scenes: every slot filled, and they change from night to night
+   const lines=Array.from({length:40},(_,i)=>[A5FreeMore.night.scene(i,'oil',['p0']),A5FreeMore.night.scene(i,'dice',['p0','p1'])]).flat();o.night=[lines.every(t=>!/[{}]|undefined/.test(t)),new Set(lines).size>40];
+
    // rules hold when the page is skipped
    const oilOf=(id,who,extra={})=>F.finish('oil',[id],who,{scent:fav,picks:S.oilRounds(ctx(),id).map(r=>r.best),end:'stay',...extra}).ok,diceOf=(ids,who)=>F.finish('dice',ids,who,{picks:S.diceRounds(ctx(),ids).map(r=>r.best),end:'stay'}).ok;
    seed();o.consent=[oilOf('p0',['me']),diceOf(['p0','p1'],['me','p0'])];o.minor=[oilOf('young',['me','young']),diceOf(['p0','young'],['me','p0','young'])];
@@ -107,7 +110,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
   assert.equal(Object.keys(o.runs).length,25);delete o.runs;
-  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
   if(process.env.SHOT){await page.locator('.a5-step-dots').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOT+width+'slow.png'});}
   assert.deepEqual(errors,[]);await page.close();
  }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, consent, ages, refusals, rollback and damaged data');

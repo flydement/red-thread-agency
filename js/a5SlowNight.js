@@ -4,7 +4,7 @@
 (() => {
   const N=()=>window.N2,fail=msg=>({ok:false,msg});
   window.A5SlowNight=kit=>{
-  const {hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending,mates}=kit;
+  const {hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending,night,mates}=kit;
   const PLAYS={
     oil:{name:'精油之夜',note:'挑一种香，按四次，看对方的反应决定轻重'},
     signal:{name:'红绿灯',note:'一点点靠近，绿灯继续，黄灯放慢，红灯马上停'},
@@ -131,7 +131,7 @@
       const full=r.nights===FULL,total=(Number(c.r.lettersTotal)||0)+1;let note='';
       return core.act(c,{ids:[p.id],consent,intimate:close,settle:close,key:'lettersMeet',ask:'见了面，也要两个人重新确认。',save:{letters:null,lettersTotal:total},err,
         apply:()=>{note=bond(c,p.id,Math.min(8,2+Math.floor(r.heat/2)));},
-        msg:()=>(close?p.name+'把'+r.nights+'张纸条一张张摆在床头，让你把没写完的那半句，亲口念完。后来，纸条落了一地。':'你们把'+r.nights+'张纸条从头念了一遍，念到一半就抱在了一起。')+(full?' 七晚一晚不少，'+p.name+'说要把它们订成一本。':'')+' '+note+'。'});
+        msg:()=>(close?p.name+'把'+r.nights+'张纸条一张张摆在床头，让你把没写完的那半句，亲口念完。后来，纸条落了一地。'+(night?.scene(c.day,'letters',[p.id])||''):'你们把'+r.nights+'张纸条从头念了一遍，念到一半就抱在了一起。')+(full?' 七晚一晚不少，'+p.name+'说要把它们订成一本。':'')+' '+note+'。'});
     }
     if(c.e.state.period!==2)return fail('晚上再写，纸条要压在枕头底下。');
     if(c.r.lettersDay===c.day)return fail('今晚已经写过了，明晚再写。');
