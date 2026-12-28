@@ -58,6 +58,9 @@
 .a5m-pips b.is-used{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35)}
 .a5m-quickbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid #e1d4c1;border-radius:12px;background:#fcf6eb;font-size:13px;color:#5c4b3c}
 .a5m-quickbar button{min-height:34px;padding:4px 12px;font-size:12.5px;border-radius:999px}
+/* A5.180 一步步来的玩法：第几步 */
+.a5-step-dots{display:flex;flex-wrap:wrap;gap:6px}.a5-step-dots span{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:99px;border:1px solid #d8c6ae;background:#fffaf1;color:#6b5140;font-size:12px;font-weight:700}
+.a5-step-dots .is-done{background:#2a856f;border-color:#2a856f;color:#fff}.a5-step-dots .is-now{background:#b8282d;border-color:#b8282d;color:#fff}
 .a5m-prog{display:grid;gap:5px;padding:10px 12px;border:1px solid #e1d4c1;border-radius:12px;background:#fffdf7}
 .a5m-prog-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#5c4b3c}
 .a5m-prog-head strong{color:#8f2a2d}
