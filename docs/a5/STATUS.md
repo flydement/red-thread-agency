@@ -1,6 +1,6 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.193。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.194。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
 
 ## A5.190 · 四个独立页面
 
@@ -12,7 +12,7 @@ A5.192 的「夜色一条街」在 js/a5NightStreet.js，n2Street.js 只负责�
 
 ## A5.187 · 今夜剧场与新面孔
 
-js/a5NightCast.js 管新人物（A5.188 起十位）：第一次打招呼时才生成，加进 members，用 nightCast 字段认人，换主角不会重复生成；人口满员时不生成。进度存在 a5FreePlay.castBook。加人物时在 CAST 和 AFTER 里各加一项。js/a5EveningShow.js 管今夜剧场，收场存在 a5FreePlay.eveningEnds。
+js/a5NightCast.js 管新人物（A5.194 起十四位）：第一次打招呼时才生成，加进 members，用 nightCast 字段认人，换主角不会重复生成；人口满员时不生成。进度存在 a5FreePlay.castBook。加人物时在 CAST 和 AFTER 里各加一项。js/a5EveningShow.js 管今夜剧场，收场存在 a5FreePlay.eveningEnds。
 
 ## A5.179 · 慢慢玩新增四种
 

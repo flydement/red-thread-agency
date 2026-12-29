@@ -149,11 +149,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    run('castEveryone',0,()=>{for(const k in C.CAST){pickWho(k);press('meet',k);}need(Object.keys(C.CAST).every(k=>face(k).length===1&&face(k)[0].gender===C.CAST[k].gender),'人数不对');
     N2.select(GameUI,'p0');M3Desk.open('freeplay');need(F.finish('cast',[],['p0'],{step:'meet',key:'singer'}).ok&&face('singer').length===1,'换主角重复生成');N2.select(GameUI,'me');M3Desk.open('freeplay');open('evening');const box=one('[data-freeplay-find=guest]');box.value='裴砚';box.oninput();guests(face('inker')[0].id);press('start');need(/裴砚用指节/.test(one('').innerText),'没有自己的开场');});
    seed();{const w=e.writeLiveSave,n=e.state.members.length;e.writeLiveSave=()=>{throw Error('full');};const r=F.finish('cast',[],['me'],{step:'meet',key:'dancer'}).ok;e.writeLiveSave=w;o.castSafe=[r,e.state.members.length===n,!rec().castBook,F.finish('cast',[],['me'],{step:'meet',key:'toString'}).ok];}
-   o.castText=Object.keys(C.CAST).length===10&&Object.keys(C.CAST).every(k=>C.AFTER[k]?.length===2)&&Object.values(C.CAST).every(x=>x.beats.length===3&&x.beats.every(b=>b[1].length===3&&[0,1,2].includes(b[2])));
+   o.castText=Object.keys(C.CAST).length===14&&Object.keys(C.CAST).every(k=>C.AFTER[k]?.length===2)&&Object.values(C.CAST).every(x=>x.beats.length===3&&x.beats.every(b=>b[1].length===3&&[0,1,2].includes(b[2])));
 
    // the evening: a limit heard in act one binds act three
    const W=A5FreeMore.show,ev=(mood,good,third)=>{open('evening');set('mood',mood);guests('p0');press('start');const s=W.show(ctx(),'p0',mood);for(const a of s.acts)press('pick',good?a.best:['soft','tease','lead'].find(k=>k!==a.best));press('pick',s[third]||s.options.find(k=>k!==s.limit&&k!==s.like));return s;};
-   for(const mood of ['slow','play','bold','rain','away'])run('evening·'+mood,1,()=>{ev(mood,true,'like');press('end','stay');need(rec().eveningEnds.join()===mood,'收场不对');});
+   for(const mood of ['slow','play','bold','rain','away','again','steal'])run('evening·'+mood,1,()=>{ev(mood,true,'like');press('end','stay');need(rec().eveningEnds.join()===mood,'收场不对');});
    run('eveningNear',1,()=>{ev('slow',true,'other');press('end','stay');need(rec().eveningEnds.join()==='near','收场不对');});
    run('eveningLimit',0,()=>{const s=ev('bold',true,'limit');need(all('[data-more]').length===1,'踩了界限还能继续');for(const end of ['stay','hold'])need(!F.finish('evening',['p0'],['me','p0'],{mood:'bold',picks:[s.acts[0].best,s.acts[1].best,s.limit],end}).ok,'直接提交也不行');const was=love();press('end','bye');need(love()===was&&!rec().eveningEnds,'不该加关系');});
    run('eveningMiss',0,()=>{ev('play',false,'like');need(!has('end','stay'),'不合拍还能留下');press('end','hold');need(love()===52,'关系 '+love());});
@@ -187,7 +187,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed();open('oil');guests('p0');press('start');return o;
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
-  assert.equal(Object.keys(o.runs).length,64);delete o.runs;
+  assert.equal(Object.keys(o.runs).length,66);delete o.runs;
   assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],wit:[false,false,false],castSafe:[false,true,true,false],castText:true,evening:[false,false,false,false],tease:[false,false,false],menu:[true,true,true],tabs:[true,true,true,true,true,true],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
   if(process.env.SHOT){await page.evaluate(()=>{const q=s=>document.querySelector('.a5-freeplay '+s);if(!q('[data-freeplay-tab]'))q('[data-freeplay-open]').click();q('[data-freeplay-tab="3"]').click();q('.a5-play-tabs').scrollIntoView();});await page.screenshot({path:process.env.SHOT+width+'menu.png'});}
   assert.deepEqual(errors,[]);await page.close();
