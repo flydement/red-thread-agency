@@ -70,5 +70,5 @@
     if(key==='home')return {extra:{step:'home'}};
     return {extra:{step:'night',place:st.place,pick:st.pick,how:v},who:[get(c).mate]};
   }
-  window.A5Elope=page({id:'elope',intro:'五夜五个地方，和一位愿意同去的成年人。',panel,press,run,expose:{best:k=>PLACES[k][4]}});
+  window.A5Elope=page({id:'elope',intro:'五夜五个地方，和一位愿意同去的成年人。',panel,press,run,expose:{PLACES:KEYS.length,best:k=>PLACES[k][4]}});
 })();

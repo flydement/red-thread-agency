@@ -104,11 +104,11 @@
   let door='';
   const render=(body,ui)=>{const shop=door;door='';return desk.render(body,ui,'',shop?{shop}:{});};
   const card=(id,char,title,text)=>'<button type="button" class="n2-storefront a5-night-door" data-night-door="'+id+'"><span class="a5-night-sign" aria-hidden="true">'+char+'</span><strong>'+title+'</strong><small>'+text+'</small></button>';
-  const section=()=>desk.available()?'<div class="n2-storefronts">'+card('club','夜','午夜俱乐部',window.A5NightClub.get()?'进自己的店 ›':'空屋出租 · 开一家店 ›')+Object.entries(SHOPS).map(([k,s])=>card(k,s.char,s.name,(s.tiers?cash(s.tiers[0][1])+' 起':'三天一件')+' ›')).join('')+'</div>':'';
+  const section=()=>desk.available()?'<div class="n2-storefronts">'+card('club','夜','午夜俱乐部',window.A5NightClub.get()?'进自己的店 ›':'空屋出租 · 开一家店 ›')+Object.entries(SHOPS).map(([k,s])=>card(k,s.char,s.name,(s.tiers?cash(s.tiers[0][1])+' 起':'三天一件')+' ›')).join('')+card('escape','困','密室同困','¥180 ›')+'</div>':'';
   function bind(root,guard){
     for(const x of root.querySelectorAll('[data-night-door]'))x.onclick=guard(()=>{
       if(!desk.available())return;
-      if(x.dataset.nightDoor==='club')return window.M3Desk.open('club');
+      if(['club','escape'].includes(x.dataset.nightDoor))return window.M3Desk.open(x.dataset.nightDoor);
       door=x.dataset.nightDoor;window.M3Desk.open('nightstreet');
     });
   }
