@@ -251,7 +251,7 @@
   const tease=window.A5TeaseNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.184 藏起来的吻、心动拍卖和翻牌配对
   const glow=window.A5CandleNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.185 背上写字、关灯十秒和一支蜡烛
   // A5.187 新面孔（人物）和今夜剧场（三幕连成一晚）
-  const cast=window.A5NightCast?.({hash,at,name,seedOf,btn,list,line,tip,ending});
+  const cast=window.A5NightCast?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending});
   const show=window.A5EveningShow?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending,flirtOf:cast?.flirtOf});
   const extras=[far,slow,nest,heat,tease,glow,cast,show].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
   const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
