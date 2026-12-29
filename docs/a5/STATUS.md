@@ -1,6 +1,6 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.192。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.193。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
 
 ## A5.190 · 四个独立页面
 

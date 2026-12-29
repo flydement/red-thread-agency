@@ -240,7 +240,7 @@
       '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" data-store-art="'+index+'" width="128" height="182"></canvas>'+
       '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>']));
     const ndMsg=nearDeathReason(actor);
-    const nightDoors=window.A5NightStreet?.section()||''; // A5.192 俱乐部门口和六家夜店，仅成年并开启成人剧情时出现
+    const nightDoors=window.A5NightStreet?.section()||''; // A5.192 俱乐部门口和八家夜店，仅成年并开启成人剧情时出现
     openPanel(ui,'临江县商业街',actor,
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+recoveryGuide(ui,actor)+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
