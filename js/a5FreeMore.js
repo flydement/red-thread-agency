@@ -124,7 +124,15 @@
     florist:{name:'打烊后的花店',set:'快打烊的花店，最后一位客人，和一束没有写名字的花。',beats:[
       ['{x}系着围裙抬起头：「这么晚了，花是送给谁的？」',['「随便包一束。」','「还没想好怎么开口的人。」','「同事。」'],1,'{x}挑花的手慢了下来。'],
       ['{x}的指尖被刺扎了一下，渗出一点红。',['你把那根手指轻轻含住了一下。','你说店里应该有创可贴。','你问花多少钱。'],0,'{x}没有把手抽回去，耳朵红得像手里的那枝花。'],
-      ['花包好了，{x}递过来：「卡片上写什么名字？」',['「不用写。」','「写我的。」','「写你的。这束花，本来就是你的。」'],2,'{x}把门口的牌子翻到「休息」，拉下了卷帘。']]}
+      ['花包好了，{x}递过来：「卡片上写什么名字？」',['「不用写。」','「写我的。」','「写你的。这束花，本来就是你的。」'],2,'{x}把门口的牌子翻到「休息」，拉下了卷帘。']]},
+    spy:{name:'两个卧底',set:'晚宴上，两名来自不同组织的特工，奉命假扮一对夫妻。',beats:[
+      ['{x}挽住你的手臂，低声说：「有人在看。演得像一点。」',['「怎么演？」','你低头吻了{x}的手背，没有移开目光。','「别紧张。」'],1,'{x}的笑容没有变，手指却悄悄收紧了。'],
+      ['酒店房间里，{x}摘下耳机：「监听关了。现在不用演了。」',['「那我也没有在演。」','「终于可以休息了。」','「任务完成了吗？」'],0,'{x}站在原地，很久没有把耳机放下。'],
+      ['{x}从你的后腰抽走了那把道具枪，放到桌上：「我接到的命令，是天亮前离开你。」',['「那就走吧。」','「我的命令也是。」','「离天亮，还有六个钟头。」'],2,'{x}拔掉了电话线，拉上了窗帘。']]},
+    library:{name:'闭馆以后',set:'图书馆熄灯了，管理员和最后一位读者，被锁在了同一层楼。',beats:[
+      ['{x}举着手电筒走过来：「已经闭馆了，你怎么还在？」',['「睡着了。」','「我在等管理员下班。」','「书还没看完。」'],1,'手电筒的光晃了一下，照到了{x}自己发红的脸。'],
+      ['书架之间很窄，{x}侧过身，几乎贴着你：「这里……要小声一点。」',['「那你靠近一点说。」','「这里没有别人。」','「我去那边等。」'],0,'{x}真的靠近了，却忘了要说什么。'],
+      ['{x}抽出一本书，翻到折角的那一页：「这一段，我一直不好意思念出来。」',['「那就别念了。」','「我自己看。」','「不用念。你可以做给我看。」'],2,'书掉在地上，合上了。没有人去捡。']]}
   };
   const LIMITS={talk:'只演戏，不过夜',stay:'演完再问一次，愿意就留下'};
   const roleText=(t,id)=>t.replaceAll('{x}',name(id));
@@ -253,9 +261,10 @@
   // A5.187 新面孔（人物）和今夜剧场（三幕连成一晚）
   const cast=window.A5NightCast?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending});
   const show=window.A5EveningShow?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending,flirtOf:cast?.flirtOf});
-  const extras=[far,slow,nest,heat,tease,glow,cast,show].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
+  const wit=window.A5WitNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.189 亲吻密码、三拳两胜和悄悄投票
+  const extras=[far,slow,nest,heat,tease,glow,cast,show,wit].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
   const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
-  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN,...tease?.RUN,...glow?.RUN,...cast?.RUN,...show?.RUN};
+  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN,...tease?.RUN,...glow?.RUN,...cast?.RUN,...show?.RUN,...wit?.RUN};
   const run=(core,c,play,ids,consent,extra)=>RUN[play](core,c,ids,consent,extra);
 
   /* ---------- 界面 ---------- */
@@ -354,5 +363,5 @@
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,glow,cast,show,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,glow,cast,show,wit,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

@@ -159,6 +159,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    run('eveningMiss',0,()=>{ev('play',false,'like');need(!has('end','stay'),'不合拍还能留下');press('end','hold');need(love()===52,'关系 '+love());});
    seed();{const s=W.show(ctx(),'p0','slow'),picks=[...s.acts.map(a=>a.best),s.like];o.evening=[F.finish('evening',['p0'],['me'],{mood:'slow',picks,end:'stay'}).ok,F.finish('evening',['young'],['me','young'],{mood:'slow',picks,end:'stay'}).ok,F.finish('evening',['p0'],['me','p0'],{mood:'constructor',picks,end:'stay'}).ok,F.finish('evening',['p0'],['me','p0'],{mood:'slow',picks:picks.slice(0,2),end:'stay'}).ok];}
 
+   // kiss code, reading fists and the secret vote
+   const K=A5FreeMore.wit,rawK=(id,ids,picks,end='stay')=>F.finish(id,ids,['me',...ids],{picks,end}).ok,swap=a=>[a[1],a[0],a[2],a[3]];
+   run('lockStay',1,()=>{const w=K.code(ctx(),'p0');begin('lock');for(const k of [...swap(w),...w])press('pick',k);press('end','stay');});
+   run('lockMiss',0,()=>{const w=K.code(ctx(),'p0'),miss=Array.from({length:5},()=>swap(w)).flat();begin('lock');for(const k of miss)press('pick',k);need(all('[data-more]').length===1,'没打开还能留下');need(!rawK('lock',['p0'],miss)&&!rawK('lock',['p0'],w.slice(0,3))&&!rawK('lock',['p0'],[...w,...w])&&!rawK('lock',['p0'],[w[0],w[0],w[0],w[0]]),'伪造');press('end','bye');});
+   const wins=()=>{const p=[];while(p.length<5)p.push(K.beat(K.fists(ctx(),'p0',p)[p.length]));return p;};
+   run('fistStay',1,()=>{begin('fist');for(const k of wins())press('pick',k);const m=press('end','stay');need(/你看出来了/.test(m)&&rec().fistHabits.join()==='p0','没有记住习惯');nextDay();open('fist');guests('p0');need(/你记得/.test(one('').innerText),'没有提示');});
+   run('fistLose',0,()=>{const p=[];while(p.length<5)p.push(K.beat(K.beat(K.fists(ctx(),'p0',p)[p.length])));begin('fist');for(const k of p)press('pick',k);need(!has('end','stay')&&!rawK('fist',['p0'],p),'全输还能留下');press('end','hug');need(love()===52&&!rec().fistHabits?.length,'关系 '+love());});
+   run('voteStay',3,()=>{const vs=K.votes(ctx(),trio);need(vs.every(v=>{const n={};for(const x of Object.values(v.look))n[x]=(n[x]||0)+1;return Object.keys(n).every(x=>x===v.top||n[x]<n[v.top]);}),'票数不唯一');open('vote');guests(...trio);press('start');for(const v of vs)press('pick',v.top);press('end','stay');});
+   run('voteMiss',0,()=>{const miss=K.votes(ctx(),duo).map(v=>['me',...duo].find(x=>x!==v.top));open('vote');guests(...duo);press('start');for(const k of miss)press('pick',k);need(all('[data-more]').length===1&&!rawK('vote',duo,miss)&&!rawK('vote',duo,['p5','p5','p5']),'没猜中还能留下');press('end','bye');});
+   seed();o.wit=[F.finish('lock',['p0'],['me'],{picks:K.code(ctx(),'p0'),end:'stay'}).ok,rawK('lock',['young'],K.code(ctx(),'young')),F.finish('vote',duo,['me','p0'],{picks:K.votes(ctx(),duo).map(v=>v.top),end:'stay'}).ok];
+
    // rules hold when the page is skipped
    const oilOf=(id,who,extra={})=>F.finish('oil',[id],who,{scent:fav,picks:S.oilRounds(ctx(),id).map(r=>r.best),end:'stay',...extra}).ok,diceOf=(ids,who)=>F.finish('dice',ids,who,{picks:S.diceRounds(ctx(),ids).map(r=>r.best),end:'stay'}).ok;
    seed();o.consent=[oilOf('p0',['me']),diceOf(['p0','p1'],['me','p0'])];o.minor=[oilOf('young',['me','young']),diceOf(['p0','young'],['me','p0','young'])];
@@ -171,15 +182,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    // menu: every play sits in exactly one short group, and each tab shows its own list
    seed();if(!one('[data-freeplay-play]'))one('[data-freeplay-open]').click();
    const ids=all('[data-freeplay-play]').map(x=>x.dataset.freeplayPlay),want25=Object.keys(A5FreeMore.PLAYS),sizes=all('[data-freeplay-group]').map(g=>g.querySelectorAll('[data-freeplay-play]').length);
-   o.menu=[want25.length===27&&want25.every(id=>ids.filter(x=>x===id).length===1),new Set(ids).size===ids.length,Math.max(...sizes)<=11];
+   o.menu=[want25.length===30&&want25.every(id=>ids.filter(x=>x===id).length===1),new Set(ids).size===ids.length,Math.max(...sizes)<=11];
    o.tabs=all('[data-freeplay-tab]').map((t,i)=>{one('[data-freeplay-tab="'+i+'"]').click();const open=all('[data-freeplay-group]').filter(g=>!g.hidden),m=document.getElementById('m3Board');if(m.scrollWidth>m.clientWidth+2)o.wide.push('tab'+i);return open.length===1&&open[0].dataset.freeplayGroup===String(i);});
    seed();open('oil');guests('p0');press('start');return o;
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
-  assert.equal(Object.keys(o.runs).length,58);delete o.runs;
-  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],castSafe:[false,true,true,false],castText:true,evening:[false,false,false,false],tease:[false,false,false],menu:[true,true,true],tabs:[true,true,true,true,true,true],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  assert.equal(Object.keys(o.runs).length,64);delete o.runs;
+  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],wit:[false,false,false],castSafe:[false,true,true,false],castText:true,evening:[false,false,false,false],tease:[false,false,false],menu:[true,true,true],tabs:[true,true,true,true,true,true],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
   if(process.env.SHOT){await page.evaluate(()=>{const q=s=>document.querySelector('.a5-freeplay '+s);if(!q('[data-freeplay-tab]'))q('[data-freeplay-open]').click();q('[data-freeplay-tab="3"]').click();q('.a5-play-tabs').scrollIntoView();});await page.screenshot({path:process.env.SHOT+width+'menu.png'});}
   assert.deepEqual(errors,[]);await page.close();
- }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, back writing, blackout, candle, new faces, the evening, consent, ages, refusals, rollback and damaged data');
+ }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, back writing, blackout, candle, new faces, the evening, kiss code, fists, votes, consent, ages, refusals, rollback and damaged data');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

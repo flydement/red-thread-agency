@@ -1,6 +1,6 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.188。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.189。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
 
 ## A5.187 · 今夜剧场与新面孔
 
@@ -8,7 +8,7 @@ js/a5NightCast.js 管新人物（A5.188 起十位）：第一次打招呼时才�
 
 ## A5.179 · 慢慢玩新增四种
 
-js/a5SlowNight.js 管精油之夜、红绿灯、心跳骰子、七夜情书，以及 A5.180 的安全词和共浴，接法和 a5FarNight.js 相同，须在 a5FreeMore.js 之前加载。情书进度存在 a5FreePlay.letters，14 天内有效；记住的香存在 a5FreePlay.scents。js/a5RoomNight.js 管 A5.181 的今晚的房间和幻想信箱：买过的东西存在 a5FreePlay.roomOwned，记住的喜好存在 roomTaste。js/a5NightScene.js 管 A5.182 留下来之后的描写，由 ending() 统一接上，写到熄灯为止。js/a5HeatNight.js 管 A5.183 的输一件、贴身舞和忍一忍，不另存进度。js/a5TeaseNight.js 管 A5.184 的藏起来的吻、心动拍卖和翻牌配对，也不另存进度。js/a5CandleNight.js 管 A5.185 的背上写字、关灯十秒和一支蜡烛，也不另存进度。再加这类玩法时，在 a5FreeMore.js 的 extras 里登记，并在 a5FreePlay.js 的 SEALS 加一个字，再按人数放进 GROUPS 下面的 duel、party 或 days（都不放就归“两人慢热”）。回归见 tests/a5-slow-nights.cjs。
+js/a5SlowNight.js 管精油之夜、红绿灯、心跳骰子、七夜情书，以及 A5.180 的安全词和共浴，接法和 a5FarNight.js 相同，须在 a5FreeMore.js 之前加载。情书进度存在 a5FreePlay.letters，14 天内有效；记住的香存在 a5FreePlay.scents。js/a5RoomNight.js 管 A5.181 的今晚的房间和幻想信箱：买过的东西存在 a5FreePlay.roomOwned，记住的喜好存在 roomTaste。js/a5NightScene.js 管 A5.182 留下来之后的描写，由 ending() 统一接上，写到熄灯为止。js/a5HeatNight.js 管 A5.183 的输一件、贴身舞和忍一忍，不另存进度。js/a5TeaseNight.js 管 A5.184 的藏起来的吻、心动拍卖和翻牌配对，也不另存进度。js/a5CandleNight.js 管 A5.185 的背上写字、关灯十秒和一支蜡烛，也不另存进度。js/a5WitNight.js 管 A5.189 的亲吻密码、三拳两胜和悄悄投票，看穿过的出拳习惯存在 fistHabits。再加这类玩法时，在 a5FreeMore.js 的 extras 里登记，并在 a5FreePlay.js 的 SEALS 加一个字，再按人数放进 GROUPS 下面的 duel、party 或 days（都不放就归“两人慢热”）。回归见 tests/a5-slow-nights.cjs。
 
 ## A5.178 · 静态资源本地缓存
 
