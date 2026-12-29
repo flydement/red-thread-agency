@@ -148,7 +148,7 @@
   const VIEWS=[['night','今晚'],['people','熟客'],['shop','店里']];
   function panel(c,st,E){
     const r=get(c),cash='个人钱包 ¥'+Number(c.p.personalBalance||0).toLocaleString('zh-CN');
-    if(!r)return line('老街尽头有一间空屋子，房东说，晚上做什么都行。')+tip(cash)+list(btn('open','','租下来，挂上牌子','¥'+OPEN,c.p.personalBalance<OPEN));
+    if(!r)return line('老街尽头有一间空屋子，房东说，晚上做什么都行。')+tip(cash)+list(btn('open','','租下来，挂上牌子','¥'+OPEN,c.p.personalBalance<OPEN)+btn('street','','回到商业街',''));
     if(st.theme){
       const t=tonight(c),picks=st.picks||[],n=picks.length,all=t?.events.length;
       if(!t)return line('愿意来的客人太少，先多认识几个人。')+list(btn('back','','回到店里',''));
@@ -181,11 +181,12 @@
     return top+
       (stay.length?'<h4>打烊以后 · 可以请 1 到 3 位留下</h4>'+checks(stay,mine,3,E)+list(btn('after','stay','上楼，留下过夜',!mine.length?'先选人':used?'今天的亲密结算已经用过':'每个人再确认一次，每人经历 +1',!mine.length||used)+btn('after','talk','开瓶酒，聊到天亮',mine.length?'不记经历':'先选人',!mine.length)):'')+
       '<h4>今晚办什么</h4>'+(l?line('今晚已经打烊，明晚再开。'):!night?line('白天门关着，晚上再来。'):list(Object.entries(THEMES).map(([k,t])=>{const no=lockOf(r,k);return btn('theme',k,t[0],no||'底价 ¥'+t[1],Boolean(no));}).join('')))+
-      (vip?'<h4>贵客的请求</h4>'+(vip.why?line(E(say(vip.q.text,vip.row)))+tip(vip.why+'。'):ask('vip',vip.q,vip.row)):'')+(foe?'<h4>对街的「月色」 · '+r.wins+' / '+WINS+'</h4>'+ask('rival',foe.q,foe.row):'');
+      (vip?'<h4>贵客的请求</h4>'+(vip.why?line(E(say(vip.q.text,vip.row)))+tip(vip.why+'。'):ask('vip',vip.q,vip.row)):'')+(foe?'<h4>对街的「月色」 · '+r.wins+' / '+WINS+'</h4>'+ask('rival',foe.q,foe.row):'')+list(btn('street','','回到商业街',''));
     function shop(){return '<h4>人手</h4>'+list(Object.entries(ROLES).map(([k,x])=>{const no=x[1]&&!r.rooms.includes(x[1])?'需要'+ROOMS[x[1]][0]:'';return btn('role',k,x[0],no||(team[k]?E(team[k].name):'还没有人'),Boolean(no));}).join(''))+
       '<h4>房间</h4>'+list(Object.entries(ROOMS).map(([k,x])=>r.rooms.includes(k)?btn('room',k,x[0],'已经有了',true):btn('room',k,'添'+x[0],'¥'+x[1]+' · '+x[2],c.p.personalBalance<x[1])).join(''));}
   }
   function press(c,st,key,v){
+    if(key==='street')return {go:ui=>window.N2Street.open(ui)};
     if(key==='back')return {more:{view:st.view}};
     if(key==='reg')return {more:{view:'people',who:v}};
     if(key==='theme')return {more:{theme:v,picks:[]}};

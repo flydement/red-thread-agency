@@ -23,6 +23,7 @@
       const bind=window.A5View.controls(body,available),up=()=>{const box=body.closest('.r4-standard-modal-body'),m=body.querySelector('.a5-program');if(box&&m)box.scrollTop+=m.getBoundingClientRect().top-box.getBoundingClientRect().top-10;};
       bind('[data-more]','onclick',x=>{
         const next=def.press(view(),st,x.dataset.more,x.dataset.v);
+        if(next.go){next.go(ui);return;}
         if(next.more){render(body,ui,next.msg||'',next.more);up();return;}
         const r=N().withRoster(()=>finish(next.extra,[c.a.id,...(next.who||[])]));
         if(r.ok)ui.renderAll();

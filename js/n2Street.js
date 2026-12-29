@@ -240,10 +240,12 @@
       '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" data-store-art="'+index+'" width="128" height="182"></canvas>'+
       '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>']));
     const ndMsg=nearDeathReason(actor);
+    const nightDoors=window.A5NightStreet?.section()||''; // A5.192 俱乐部门口和六家夜店，仅成年并开启成人剧情时出现
     openPanel(ui,'临江县商业街',actor,
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+recoveryGuide(ui,actor)+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
         '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 三套主题与每日委托',true)):''))).join('')+
+      (nightDoors?catalogSection('street-night','夜色一条街',nightDoors):'')+
       actions(button('close','返回个人模式')),root=>{
         const saved=directoryPosition(actor);
         if(saved)restorePurchase(root,btnSelector(saved.item),saved);
@@ -283,6 +285,7 @@
         listen(root,'archive',guardShop(()=>archive(ui)));
         listen(root,'bathhouse',guardShop(()=>bathhouse(ui)));
         listen(root,'category-school',guardShop(()=>categorySchool(ui)));
+        window.A5NightStreet?.bind(root,fn=>guideGuard(guardShop(fn)));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
   }

@@ -460,6 +460,7 @@
     ['freeplay','自由场','感情与夜晚',person,panel('A5FreePlay'),'成人 匿名安全桌 写真 私房写真 相册',c=>c.adult&&window.A5FreePlay.available()],
     ['photo','私房写真','感情与夜晚',person,body=>{window.A5FreePlay.focus('photo');return window.A5FreePlay.render(body,ui);},'成人 写真 私房写真 事后 约拍 相册 拍照',c=>c.adult&&window.A5FreePlay.available()],
     ['club','午夜俱乐部','感情与夜晚',person,panel('A5NightClub'),'成人 俱乐部 经营 主题夜',c=>c.adult&&window.A5NightClub.available()],
+    ['nightstreet','夜色一条街','感情与夜晚',person,panel('A5NightStreet'),'成人 商业街 酒窖 水疗 私宴 珠宝 内衣 拍卖',c=>c.adult&&window.A5NightStreet.available()],
     ['dateshow','心动信号','感情与夜晚',person,panel('A5DateShow'),'成人 恋爱节目 约会',c=>c.adult&&window.A5DateShow.available()],
     ['nightmail','深夜信箱','感情与夜晚',person,panel('A5NightMail'),'成人 聊天 配对 陌生人',c=>c.adult&&window.A5NightMail.available()],
     ['elope','五夜私奔','感情与夜晚',person,panel('A5Elope'),'成人 旅行 过夜',c=>c.adult&&window.A5Elope.available()],
