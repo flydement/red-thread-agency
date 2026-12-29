@@ -164,6 +164,7 @@ echo "Running a5-free-more"
 node tests/a5-free-more.cjs
 node tests/a5-free-nights.cjs
 node tests/a5-slow-nights.cjs
+node tests/a5-programs.cjs
 node tests/a5-legacy.cjs
 node tests/a5-world3d.cjs
 echo "Running a5-ninja"

@@ -363,5 +363,5 @@
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,glow,cast,show,wit,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({kit:Object.freeze({hash,at,name,seedOf,bond,tired,spend,btn,list,line,tip,ending}),continuing,far,slow,nest,heat,tease,glow,cast,show,wit,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

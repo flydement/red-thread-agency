@@ -645,5 +645,5 @@
       render(body,ui,r.msg,r.ok?{play:st.play}:st);up();
     });
   }
-  window.A5FreePlay=Object.freeze({PLAYS,available,summary,continuations:()=>continuations(),finish,render,free,focus});
+  window.A5FreePlay=Object.freeze({desk:Object.freeze({view,core:CORE}),PLAYS,available,summary,continuations:()=>continuations(),finish,render,free,focus});
 })();

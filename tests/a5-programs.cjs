@@ -1,0 +1,62 @@
+'use strict';
+// A5.190 club, dating show, night mail and elopement: played by clicks with people who are not partners.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
+ try{for(const [width,height] of [[320,700],[1280,900]]){
+  const page=await b.newPage({viewport:{width,height}}),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+  await page.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.GameUI?.world&&window.A5Elope&&window.M3Desk);
+  const o=await page.evaluate(()=>{
+   const e=GameEngine,o={runs:{},wide:[]},one=q=>document.querySelector('.a5-program '+q),all=q=>[...document.querySelectorAll('.a5-program '+q)],need=(ok,why)=>{if(!ok)throw Error(why);};
+   const mk=(id,name,g)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender:g}),id,name,gender:g,age:30,job:'教师',orientation:'bisexual',status:'single',arrested:false,needsParentConfirm:false,countyHouseholdPressure:false,privateDailyIntimacyPreference:true,anonymousPreference:true,n2TalkPreference:true});
+   let at='';const open=id=>{at=id;M3Desk.open(id);need(one('[data-freeplay-msg]'),id+' 没有打开');};
+   const seed=(id,more=()=>{})=>{
+    e.enterSandbox('fresh');const s=e.state;CountyChronicle.setAdults(e,true);s.members=[mk('me','本人甲','M')];for(let i=0;i<8;i++)s.members.push(mk('p'+i,'友人'+i,i%2?'M':'F'));s.members.push({...mk('young','青年戊','F'),age:17});
+    s.friends=[];s.marriages=[];s.dating=[];s.privateCompanionThreads=[];s.neighborAffairs=[];s.day=40;s.period=2;N2.select(GameUI,'me');if(s.n2)s.n2.rapport={};for(const x of s.members)delete N2.profile(x.id).health174;
+    const p=N2.profile('me');for(const k of ['a5FreePlay','a5NightClub','a5DateShow','a5DateShowLog','a5NightMail','a5Elope','a5ElopeAlbum','a5Trip'])delete p[k];p.energy=90;p.energyDay=40;p.personalBalance=50000;more(s,p);GameUI.closeModal?.();if(id)open(id);
+   };
+   const P=()=>N2.profile('me'),count=()=>Number(M3Experience.count(e,'me')),know=n=>{for(let i=0;i<n;i++){const x=e.state.members[i+1];N2.recognize(x);N2.gainRapport(x.id,30,{affection:false});}};
+   const btns=key=>all('[data-more='+key+']'),has=(key,v)=>btns(key).some(x=>(v===undefined||x.dataset.v===String(v))&&!x.disabled);
+   const press=(key,v)=>{const x=btns(key).find(q=>v===undefined||q.dataset.v===String(v));if(!x||x.disabled)throw Error('不能点 '+key+' '+v+'：'+document.querySelector('.a5-program')?.innerText.slice(0,200));x.click();const m=document.getElementById('m3Board');if(m.scrollWidth>m.clientWidth+2)o.wide.push(at+key);return one('[data-freeplay-msg]').innerText;};
+   const next=()=>{e.state.day++;e.state.period=2;const p=P();p.energy=90;p.energyDay=e.state.day;open(at);};
+   const run=(name,add,fn)=>{let error='',was=0;try{seed();was=count();fn();}catch(x){error=x.message;}o.runs[name]=[error,count()-was,add];};
+
+   const night=(good=true,theme='quiet')=>{press('theme',theme);for(const x of A5NightClub.tonight({e,a:N2.actor(),day:e.state.day,p:P()}).events)press('do',good?x.best:(x.best+1)%3);return press('close');};
+   run('club',3,()=>{know(8);open('club');press('open');need(P().personalBalance===47000,'开店价');for(const r of ['bar','stage','bath','suite'])press('room',r);need(P().personalBalance===33000,'房间价');
+    press('role','bar');press('hire','p0');need(!A5NightClub.finish({step:'hire',role:'sing',who:'p0'},['me','p0']).ok&&!A5NightClub.finish({step:'hire',role:'sing',who:'p1'},['me']).ok&&!A5NightClub.finish({step:'hire',role:'sing',who:'young'},['me','young']).ok,'请人规则');
+    const cash=P().personalBalance;need(/收入/.test(night()),'没有打烊');need(P().personalBalance===cash+260+270+160+70-80&&A5NightClub.get().fame===3,'账不对 '+(P().personalBalance-cash));need(!A5NightClub.finish({step:'night',theme:'quiet',picks:[0,0,0]},['me']).ok,'一晚开两次');
+    const g=A5NightClub.get().last.guests.slice(0,3);need(!A5NightClub.finish({step:'after',ids:g,how:'stay'},['me',g[0]]).ok,'没有确认');for(const id of g)one('[data-more-mine="'+id+'"]').click();press('after','stay');need(!has('after','stay'),'还能再请');});
+   run('clubBad',0,()=>{know(8);open('club');press('open');need(!has('theme','secret')&&!A5NightClub.finish({step:'night',theme:'show',picks:[0,0,0]},['me']).ok,'没解锁');night(false);need(A5NightClub.get().fame===0&&!has('after'),'乱了也能留人');e.state.day++;e.state.period=0;open('club');need(!btns('theme').length,'白天也开');});
+
+   const date=(id,good)=>{press('who',id);press('date',good?A5DateShow.taste(id):(A5DateShow.taste(id)+1)%3);};
+   run('show',2,()=>{open('dateshow');press('start');const id=P().a5DateShow.cast[0];need(P().a5DateShow.cast.length===7&&!P().a5DateShow.cast.includes('young'),'名单不对');
+    for(let i=0;i<6;i++){if(i)next();date(id,true);need(!A5DateShow.finish({step:'date',who:id,pick:0},['me',id]).ok,'一天约两次');if(i===1){press('who',id);press('visit','stay');}}
+    need(!A5DateShow.finish({step:'final',who:id,how:'stay'},['me',id]).ok,'当天就选');next();press('who',id);const m=press('final','stay');need(/牵手成功/.test(m)&&P().a5DateShow===null&&P().a5DateShowLog.pairs===1,'没有收尾');});
+   run('showNo',0,()=>{open('dateshow');press('start');const [x,y]=P().a5DateShow.cast;for(let i=0;i<6;i++){if(i)next();date(x,false);}need(!A5DateShow.finish({step:'visit',who:y,how:'stay'},['me',y]).ok,'不熟也能敲门');next();press('who',y);need(/再多几天/.test(press('final','stay'))&&P().a5DateShow===null,'没有心动也答应');});
+
+   run('mail',1,()=>{open('nightmail');const id=A5NightMail.fresh()[0];need(id!=='young'&&!N2.known(id),'应该是陌生人');press('match',id);need(N2.known(id),'没有认识');for(let i=0;i<3;i++){if(i){next();press('who',id);}press('chat',A5NightMail.best(id));need(!A5NightMail.finish({step:'chat',who:id,pick:0},['me',id]).ok,'一天两句');}
+    press('date','stay');need(P().a5NightMail.met===1&&!P().a5NightMail.threads.length,'没有收尾');});
+   run('mailRules',0,()=>{open('nightmail');for(let i=0;i<3;i++){press('match',A5NightMail.fresh()[0]);press('back');}need(!btns('match').length,'超过三个');const id=P().a5NightMail.threads[0].id;need(!A5NightMail.finish({step:'date',who:id,how:'stay'},['me',id]).ok&&!A5NightMail.finish({step:'match',who:'young'},['me','young']).ok,'规则');press('who',id);press('drop');need(P().a5NightMail.threads.length===2,'没有收起');});
+
+   const go=(good,how)=>{const k=btns('place')[0].dataset.v;press('place',k);press('do',good?A5Elope.best(k):(A5Elope.best(k)+1)%3);return press('end',how);};
+   run('elope',5,()=>{know(3);open('elope');const cash=P().personalBalance;press('start','p1');need(P().personalBalance===cash-800,'车票价');for(let i=0;i<5;i++){if(i)next();const m=go(true,'stay');need(/留下了/.test(m),'没有纪念');}need(P().a5Elope===null&&P().a5ElopeAlbum.length===5&&new Set(P().a5ElopeAlbum.map(x=>x.place)).size===5,'没有走完');});
+   run('elopeMiss',0,()=>{know(3);open('elope');press('start','p0');const k=btns('place')[0].dataset.v,bad=(A5Elope.best(k)+1)%3;need(!A5Elope.finish({step:'night',place:k,pick:bad,how:'stay'},['me','p0']).ok&&!A5Elope.finish({step:'night',place:k,pick:A5Elope.best(k),how:'stay'},['me']).ok,'规则');go(false,'hold');need(!A5Elope.finish({step:'night',place:k,pick:0,how:'hold'},['me','p0']).ok,'一晚两次');next();press('home');need(P().a5Elope===null,'没有回家');});
+
+   seed('elope');know(1);o.gates=[A5Elope.finish({step:'start',who:'p7'},['me','p7']).ok,A5Elope.finish({step:'start',who:'p0'},['me']).ok,A5Elope.finish({step:'start',who:'young'},['me','young']).ok,A5NightClub.finish({step:'room',room:'bar'},['me']).ok];
+   seed('',(s,p)=>{for(const x of s.members.slice(1))x.privateDailyIntimacyPreference=false;});o.unwilling=[A5DateShow.finish({step:'start'},['me']).ok,A5NightMail.fresh().length];
+   {seed();know(3);const w=e.writeLiveSave,was=[P().personalBalance];e.writeLiveSave=()=>{throw Error('full');};o.rollback=[A5NightClub.finish({step:'open'},['me']).ok,A5DateShow.finish({step:'start'},['me']).ok,A5NightMail.finish({step:'match',who:A5NightMail.fresh()[0]},['me',A5NightMail.fresh()[0]]).ok,A5Elope.finish({step:'start',who:'p0'},['me','p0']).ok,P().personalBalance===was[0]&&!P().a5NightClub&&!P().a5DateShow&&!P().a5Elope];e.writeLiveSave=w;}
+   seed('',(s,p)=>{p.a5NightClub={fame:'x'};p.a5DateShow=[1];p.a5NightMail={threads:[null,{id:3}],met:-1};p.a5Elope={mate:'gone',start:1,last:1,album:[]};p.a5ElopeAlbum='bad';});o.damaged=['club','dateshow','nightmail','elope'].map(id=>{open(id);return all('[data-more]').length>0;});
+   seed();CountyChronicle.setAdults(e,false);o.off=[A5NightClub,A5DateShow,A5NightMail,A5Elope].some(x=>x.available()||x.finish({step:'start'},['me']).ok);
+   seed('club');press('open');return o;
+  });
+  for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);}
+  const counts=Object.fromEntries(Object.entries(o.runs).map(([k,v])=>[k,v[1]]));
+  assert.deepEqual(counts,{club:3,clubBad:0,show:2,showNo:0,mail:1,mailRules:0,elope:5,elopeMiss:0});delete o.runs;
+  assert.deepEqual(o,{wide:[],gates:[false,false,false,false],unwilling:[false,0],rollback:[false,false,false,false,true],damaged:[true,true,true,true],off:false});
+  if(process.env.SHOT)for(const id of ['club','dateshow','nightmail','elope']){await page.evaluate(id=>{for(const x of GameEngine.state.members.slice(1,5))N2.recognize(x);if(id==='dateshow')A5DateShow.finish({step:'start'},['me']);M3Desk.open(id);document.querySelector('.a5-program').scrollIntoView();},id);await page.screenshot({path:process.env.SHOT+width+id+'.png'});}
+  assert.deepEqual(errors,[]);await page.close();
+ }console.log('PASS a5 programs: club, dating show, night mail and elopement with non-partners, consent, limits, money, rollback and damaged data');
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
