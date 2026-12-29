@@ -250,9 +250,12 @@
   const heat=window.A5HeatNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.183 输一件、贴身舞和忍一忍
   const tease=window.A5TeaseNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.184 藏起来的吻、心动拍卖和翻牌配对
   const glow=window.A5CandleNight?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending}); // A5.185 背上写字、关灯十秒和一支蜡烛
-  const extras=[far,slow,nest,heat,tease,glow].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
+  // A5.187 新面孔（人物）和今夜剧场（三幕连成一晚）
+  const cast=window.A5NightCast?.({hash,at,name,seedOf,btn,list,line,tip,ending});
+  const show=window.A5EveningShow?.({hash,at,name,seedOf,bond,btn,list,line,tip,ending,flirtOf:cast?.flirtOf});
+  const extras=[far,slow,nest,heat,tease,glow,cast,show].filter(Boolean);for(const x of extras)Object.assign(PLAYS,x.PLAYS);
   const extraOf=play=>extras.find(x=>Object.hasOwn(x.PLAYS,play));
-  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN,...tease?.RUN,...glow?.RUN};
+  const RUN={dare,role,blind,wish,inn,...far?.RUN,...slow?.RUN,...nest?.RUN,...heat?.RUN,...tease?.RUN,...glow?.RUN,...cast?.RUN,...show?.RUN};
   const run=(core,c,play,ids,consent,extra)=>RUN[play](core,c,ids,consent,extra);
 
   /* ---------- 界面 ---------- */
@@ -351,5 +354,5 @@
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,glow,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,slow,nest,heat,tease,glow,cast,show,night,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

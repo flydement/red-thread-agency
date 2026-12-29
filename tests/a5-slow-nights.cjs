@@ -138,6 +138,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    o.reach=Array.from({length:60},(_,d)=>{const p=G.plan({...ctx(),day:d},'p0');return G.target(p)>0;}).every(Boolean);
    seed();o.glow=[F.finish('backnote',['p0'],['me'],{picks:words().map(w=>w.ch),end:'stay'}).ok,rawG('backnote',['young'],{picks:G.written(ctx(),'young').map(w=>w.ch)}),F.finish('blackout',trio,['me','p0','p1'],{picks:[],guess:G.room(ctx(),trio).who,end:'stay'}).ok];
 
+   // new faces: met once, one chapter a day, then residents anyone can invite
+   const C=A5FreeMore.cast,face=k=>e.state.members.filter(p=>p.nightCast===k),pickWho=k=>{open('cast');press('who',k);},chapter=(k,good)=>{pickWho(k);const r=rec().castBook[k],b=C.CAST[k].beats[r.step];press('talk',String(good?b[2]:(b[2]+1)%3));};
+   run('castStay',1,()=>{const was=e.state.members.length;pickWho('singer');press('meet','singer');const p=face('singer')[0];need(e.state.members.length===was+1&&p.age>=24&&p.age<=36&&p.name==='沈夜阑'&&PrivateHistory.grown(p)&&N2.known(p.id),'人物不对');need(!F.finish('cast',[],['me'],{step:'meet',key:'singer'}).ok,'认识了两次');
+    for(let i=0;i<3;i++){if(i)nextDay();chapter('singer',true);need(!all('[data-more=talk]').length,'一天两段');need(!F.finish('cast',[p.id],['me',p.id],{step:'talk',key:'singer',pick:0}).ok,'直接提交两段');}
+    need(!F.finish('cast',[p.id],['me',p.id],{step:'end',key:'singer',how:'stay'}).ok,'当天就结局');nextDay();pickWho('singer');const m=press('end','stay');need(rec().castBook.singer.end==='stay'&&m.includes(A5FreeMore.night.scene(e.state.day,'castEnd',[p.id])),'没有收尾');});
+   run('castFriend',0,()=>{pickWho('barman');press('meet','barman');for(let i=0;i<3;i++){if(i)nextDay();chapter('barman',false);}nextDay();pickWho('barman');need(!has('end','stay')&&!F.finish('cast',[face('barman')[0].id],['me',face('barman')[0].id],{step:'end',key:'barman',how:'stay'}).ok,'不熟也能留下');press('date');nextDay();pickWho('barman');press('date');nextDay();pickWho('barman');need(has('end','stay'),'约了两次还不行');press('end','friend');});
+   run('castEveryone',0,()=>{for(const k in C.CAST){pickWho(k);press('meet',k);}need(Object.keys(C.CAST).every(k=>face(k).length===1&&face(k)[0].gender===C.CAST[k].gender),'人数不对');
+    N2.select(GameUI,'p0');M3Desk.open('freeplay');need(F.finish('cast',[],['p0'],{step:'meet',key:'singer'}).ok&&face('singer').length===1,'换主角重复生成');N2.select(GameUI,'me');M3Desk.open('freeplay');open('evening');guests(face('inker')[0].id);press('start');need(/裴砚用指节/.test(one('').innerText),'没有自己的开场');});
+   seed();{const w=e.writeLiveSave,n=e.state.members.length;e.writeLiveSave=()=>{throw Error('full');};const r=F.finish('cast',[],['me'],{step:'meet',key:'dancer'}).ok;e.writeLiveSave=w;o.castSafe=[r,e.state.members.length===n,!rec().castBook,F.finish('cast',[],['me'],{step:'meet',key:'toString'}).ok];}
+   o.castText=Object.values(C.CAST).every(x=>x.beats.length===3&&x.beats.every(b=>b[1].length===3&&[0,1,2].includes(b[2])));
+
+   // the evening: a limit heard in act one binds act three
+   const W=A5FreeMore.show,ev=(mood,good,third)=>{open('evening');set('mood',mood);guests('p0');press('start');const s=W.show(ctx(),'p0',mood);for(const a of s.acts)press('pick',good?a.best:['soft','tease','lead'].find(k=>k!==a.best));press('pick',s[third]||s.options.find(k=>k!==s.limit&&k!==s.like));return s;};
+   for(const mood of ['slow','play','bold'])run('evening·'+mood,1,()=>{ev(mood,true,'like');press('end','stay');need(rec().eveningEnds.join()===mood,'收场不对');});
+   run('eveningNear',1,()=>{ev('slow',true,'other');press('end','stay');need(rec().eveningEnds.join()==='near','收场不对');});
+   run('eveningLimit',0,()=>{const s=ev('bold',true,'limit');need(all('[data-more]').length===1,'踩了界限还能继续');for(const end of ['stay','hold'])need(!F.finish('evening',['p0'],['me','p0'],{mood:'bold',picks:[s.acts[0].best,s.acts[1].best,s.limit],end}).ok,'直接提交也不行');const was=love();press('end','bye');need(love()===was&&!rec().eveningEnds,'不该加关系');});
+   run('eveningMiss',0,()=>{ev('play',false,'like');need(!has('end','stay'),'不合拍还能留下');press('end','hold');need(love()===52,'关系 '+love());});
+   seed();{const s=W.show(ctx(),'p0','slow'),picks=[...s.acts.map(a=>a.best),s.like];o.evening=[F.finish('evening',['p0'],['me'],{mood:'slow',picks,end:'stay'}).ok,F.finish('evening',['young'],['me','young'],{mood:'slow',picks,end:'stay'}).ok,F.finish('evening',['p0'],['me','p0'],{mood:'constructor',picks,end:'stay'}).ok,F.finish('evening',['p0'],['me','p0'],{mood:'slow',picks:picks.slice(0,2),end:'stay'}).ok];}
+
    // rules hold when the page is skipped
    const oilOf=(id,who,extra={})=>F.finish('oil',[id],who,{scent:fav,picks:S.oilRounds(ctx(),id).map(r=>r.best),end:'stay',...extra}).ok,diceOf=(ids,who)=>F.finish('dice',ids,who,{picks:S.diceRounds(ctx(),ids).map(r=>r.best),end:'stay'}).ok;
    seed();o.consent=[oilOf('p0',['me']),diceOf(['p0','p1'],['me','p0'])];o.minor=[oilOf('young',['me','young']),diceOf(['p0','young'],['me','p0','young'])];
@@ -150,15 +169,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    // menu: every play sits in exactly one short group, and each tab shows its own list
    seed();if(!one('[data-freeplay-play]'))one('[data-freeplay-open]').click();
    const ids=all('[data-freeplay-play]').map(x=>x.dataset.freeplayPlay),want25=Object.keys(A5FreeMore.PLAYS),sizes=all('[data-freeplay-group]').map(g=>g.querySelectorAll('[data-freeplay-play]').length);
-   o.menu=[want25.length===25&&want25.every(id=>ids.filter(x=>x===id).length===1),new Set(ids).size===ids.length,Math.max(...sizes)<=11];
+   o.menu=[want25.length===27&&want25.every(id=>ids.filter(x=>x===id).length===1),new Set(ids).size===ids.length,Math.max(...sizes)<=11];
    o.tabs=all('[data-freeplay-tab]').map((t,i)=>{one('[data-freeplay-tab="'+i+'"]').click();const open=all('[data-freeplay-group]').filter(g=>!g.hidden),m=document.getElementById('m3Board');if(m.scrollWidth>m.clientWidth+2)o.wide.push('tab'+i);return open.length===1&&open[0].dataset.freeplayGroup===String(i);});
    seed();open('oil');guests('p0');press('start');return o;
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
-  assert.equal(Object.keys(o.runs).length,46);delete o.runs;
-  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],tease:[false,false,false],menu:[true,true,true],tabs:[true,true,true,true,true,true],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  assert.equal(Object.keys(o.runs).length,55);delete o.runs;
+  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],castSafe:[false,true,true,false],castText:true,evening:[false,false,false,false],tease:[false,false,false],menu:[true,true,true],tabs:[true,true,true,true,true,true],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
   if(process.env.SHOT){await page.evaluate(()=>{const q=s=>document.querySelector('.a5-freeplay '+s);if(!q('[data-freeplay-tab]'))q('[data-freeplay-open]').click();q('[data-freeplay-tab="3"]').click();q('.a5-play-tabs').scrollIntoView();});await page.screenshot({path:process.env.SHOT+width+'menu.png'});}
   assert.deepEqual(errors,[]);await page.close();
- }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, back writing, blackout, candle, consent, ages, refusals, rollback and damaged data');
+ }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, back writing, blackout, candle, new faces, the evening, consent, ages, refusals, rollback and damaged data');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

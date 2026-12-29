@@ -404,10 +404,10 @@
   const GROUPS=[['今晚就能开',['night','theatre','anon','move','companion','tea','morning','trip']],['中途打断',['doorbell','walls','checkout','rainstay','phonecall','rewrite','watchturn','exseat','restart','clash','expose']],['要分几天',['street','late']]];
   // A5.186 “慢慢玩”按人数和玩法分开；没有登记的新玩法先放进“两人慢热”，不会漏掉。
   if(window.A5FreeMore){
-    const has=id=>Object.hasOwn(window.A5FreeMore.PLAYS,id),duel=['cards','slowdance','edge','pairs','candle'],party=['dare','blind','dice','box','auction','blackout'],days=['wish','inn','call','cruise','letters'];
+    const has=id=>Object.hasOwn(window.A5FreeMore.PLAYS,id),duel=['cards','slowdance','edge','pairs','candle'],party=['dare','blind','dice','box','auction','blackout'],days=['cast','wish','inn','call','cruise','letters'];
     const placed=new Set([...duel,...party,...days]);
     GROUPS.find(g=>g[0]==='要分几天')[1].push(...days.filter(has));
-    GROUPS.push(['两人慢热',Object.keys(window.A5FreeMore.PLAYS).filter(id=>!placed.has(id))],['两人较量',duel.filter(has)],['多人夜局',party.filter(has)]);
+    GROUPS.push(['两人慢热',Object.keys(window.A5FreeMore.PLAYS).filter(id=>!placed.has(id)).sort((x,y)=>(y==='evening')-(x==='evening'))],['两人较量',duel.filter(has)],['多人夜局',party.filter(has)]);
   }
   const playIds=GROUPS.flatMap(g=>g[1]);
   function continuations(c=view()){
@@ -516,7 +516,7 @@
     return {why:'暂不可用'};
   }
   // 每种玩法一个字的小印章，和安排台一致。
-  const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉',photo:'影',call:'话',cruise:'船',oil:'香',signal:'灯',dice:'骰',letters:'笺',safe:'诺',bath:'浴',room:'帐',box:'信',cards:'牌',slowdance:'舞',edge:'忍',trail:'吻',auction:'拍',pairs:'对',backnote:'写',blackout:'暗',candle:'烛'};
+  const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉',photo:'影',call:'话',cruise:'船',oil:'香',signal:'灯',dice:'骰',letters:'笺',safe:'诺',bath:'浴',room:'帐',box:'信',cards:'牌',slowdance:'舞',edge:'忍',trail:'吻',auction:'拍',pairs:'对',backnote:'写',blackout:'暗',candle:'烛',cast:'新',evening:'幕'};
   const seal=id=>SEALS[id]||PLAYS[id].name[0];
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
   // 别的页面可以指定下一次打开时选中哪种玩法（可选附带初始状态，例如事后指定写真对象）。
@@ -634,7 +634,7 @@
     bind('[data-more]','onclick',x=>{
       const next=window.A5FreeMore.press(CORE,c,st.play,st,x.dataset.more,x.dataset.v);
       if(next.more){go({more:next.more},next.msg);up();return;}
-      const r=N().withRoster(()=>finish(st.play,next.ids,[c.a.id,...next.who.filter(Boolean)],next.extra));
+      const run=()=>finish(st.play,next.ids,[c.a.id,...next.who.filter(Boolean)],next.extra),r=next.newcomer?run():N().withRoster(run); // newcomer：这一步会多出一个人，不能用旧名单
       if(r.ok)ui.renderAll();
       render(body,ui,r.msg,r.ok?{play:st.play}:st);up();
     });
