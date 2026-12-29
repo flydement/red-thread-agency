@@ -465,6 +465,8 @@
     ['nightmail','深夜信箱','感情与夜晚',person,panel('A5NightMail'),'成人 聊天 配对 陌生人',c=>c.adult&&window.A5NightMail.available()],
     ['elope','五夜私奔','感情与夜晚',person,panel('A5Elope'),'成人 旅行 过夜',c=>c.adult&&window.A5Elope.available()],
     ['escape','密室同困','感情与夜晚',person,panel('A5Escape'),'成人 密室 解谜 密码 双人',c=>c.adult&&window.A5Escape.available()],
+    ['villa','别墅周末','感情与夜晚',person,panel('A5Villa'),'成人 聚会 多人 派对',c=>c.adult&&window.A5Villa.available()],
+    ['taxi','夜班车','感情与夜晚',person,panel('A5NightTaxi'),'成人 出租车 兼职 赚钱 乘客',c=>c.adult&&window.A5NightTaxi.available()],
     ['nightbook','夜色图鉴','感情与夜晚',person,panel('A5NightBook'),'成人 收集 图鉴 称号 奖金',c=>c.adult&&window.A5NightBook.available()],
     ['mood','今日心情','感情与夜晚',person,panel('A5Mood'),'伴侣 感情',c=>c.adult&&window.A5Mood.available()],
     ['adultdesk','成人安排台','感情与夜晚',person,body=>window.A5AdultDesk.render(body),'成人 安排台 意愿 收集 成就 约法 场所 事后',c=>c.adult&&window.A5AdultDesk.visible()],

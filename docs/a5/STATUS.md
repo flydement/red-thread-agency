@@ -1,6 +1,6 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.195。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.196。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
 
 ## A5.190 · 四个独立页面
 
@@ -11,6 +11,8 @@ A5.191 给俱乐部加了熟客、贵客、对街和等级：文字在 js/a5Club
 A5.192 的「夜色一条街」在 js/a5NightStreet.js，n2Street.js 只负责放门面和绑定；进度存在 a5NightStreet。加一家店就在 SHOPS 里加一项。
 
 A5.195 的密室在 js/a5Escape.js（进度 a5Escape），图鉴在 js/a5NightBook.js，只读别处的记录，自己只存领过的星数（a5NightBook）。
+
+A5.196 的别墅周末在 js/a5Villa.js（进度 a5Villa），夜班车在 js/a5NightTaxi.js（进度 a5NightTaxi），都要在 a5NightBook.js 之前加载。
 
 ## A5.187 · 今夜剧场与新面孔
 

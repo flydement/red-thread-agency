@@ -13,9 +13,11 @@
     ['送出的礼物','nightstreet',()=>12,c=>rows(saved(c,'a5NightStreet')?.gifts).length],
     ['逃出的密室','escape',()=>window.A5Escape.THEMES.length,c=>uniq(rows(saved(c,'a5Escape')?.done).filter(k=>window.A5Escape.THEMES.includes(k)))],
     ['牵手成功','dateshow',()=>3,c=>num(saved(c,'a5DateShowLog')?.pairs)],
-    ['信箱里见过面的人','nightmail',()=>9,c=>num(saved(c,'a5NightMail')?.met)]
+    ['信箱里见过面的人','nightmail',()=>9,c=>num(saved(c,'a5NightMail')?.met)],
+    ['别墅里玩过的花样','villa',()=>12,c=>uniq(rows(saved(c,'a5Villa')?.seen).filter(n=>int(n,0,11)))],
+    ['夜班车上的故事','taxi',()=>window.A5NightTaxi.TRIPS,c=>uniq(rows(saved(c,'a5NightTaxi')?.seen).filter(n=>int(n,0,window.A5NightTaxi.TRIPS-1)))]
   ];
-  const TITLES=[[0,'初来乍到'],[4,'夜里认得路的人'],[10,'常客'],[17,'夜色的主人'],[24,'整条街都为你留灯'],[27,'长夜本身']];
+  const TITLES=[[0,'初来乍到'],[4,'夜里认得路的人'],[10,'常客'],[17,'夜色的主人'],[25,'整条街都为你留灯'],[33,'长夜本身']];
   const read=c=>SETS.map(([title,go,all,have])=>{const max=all(),n=Math.min(max,have(c));return {title,go,max,n,stars:Math.floor(n*3/max)};});
   const total=list=>list.reduce((s,x)=>s+x.stars,0),claimed=c=>Math.min(SETS.length*3,num(saved(c,KEY)?.claimed)),titleOf=n=>TITLES.filter(t=>n>=t[0]).at(-1)[1];
   function run(c,x){
