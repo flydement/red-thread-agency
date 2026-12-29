@@ -1,10 +1,12 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.190。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.191。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
 
 ## A5.190 · 四个独立页面
 
 js/a5Programs.js 是共用外壳，午夜俱乐部、心动信号、深夜信箱、五夜私奔各一个文件，都要在 a5FreePlay.js 之后加载，入口在 js/m3Desk.js 的 pages。人选用 pool()，不限伴侣；进度分别存在人物档案的 a5NightClub、a5DateShow、a5NightMail、a5Elope（纪念在 a5ElopeAlbum）。过夜和自由场共用每天一次的亲密结算。回归见 tests/a5-programs.cjs。
+
+A5.191 给俱乐部加了熟客、贵客、对街和等级：文字在 js/a5ClubLife.js，规则在 js/a5NightClub.js，新字段都存在 a5NightClub 里，旧存档读取时补默认值。
 
 ## A5.187 · 今夜剧场与新面孔
 
