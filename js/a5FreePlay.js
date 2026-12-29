@@ -401,7 +401,14 @@
   const summary=()=>available()?Object.keys(PLAYS).length+'种自由场':'';
 
   // ---- 界面 ----
-  const GROUPS=[['今晚就能开',['night','theatre','anon','move','companion','tea','morning','trip']],['中途打断',['doorbell','walls','checkout','rainstay','phonecall','rewrite','watchturn','exseat','restart','clash','expose']],['要分几天',['street','late']],...(window.A5FreeMore?[['慢慢玩',Object.keys(window.A5FreeMore.PLAYS)]]:[])];
+  const GROUPS=[['今晚就能开',['night','theatre','anon','move','companion','tea','morning','trip']],['中途打断',['doorbell','walls','checkout','rainstay','phonecall','rewrite','watchturn','exseat','restart','clash','expose']],['要分几天',['street','late']]];
+  // A5.186 “慢慢玩”按人数和玩法分开；没有登记的新玩法先放进“两人慢热”，不会漏掉。
+  if(window.A5FreeMore){
+    const has=id=>Object.hasOwn(window.A5FreeMore.PLAYS,id),duel=['cards','slowdance','edge','pairs','candle'],party=['dare','blind','dice','box','auction','blackout'],days=['wish','inn','call','cruise','letters'];
+    const placed=new Set([...duel,...party,...days]);
+    GROUPS.find(g=>g[0]==='要分几天')[1].push(...days.filter(has));
+    GROUPS.push(['两人慢热',Object.keys(window.A5FreeMore.PLAYS).filter(id=>!placed.has(id))],['两人较量',duel.filter(has)],['多人夜局',party.filter(has)]);
+  }
   const playIds=GROUPS.flatMap(g=>g[1]);
   function continuations(c=view()){
     if(!c)return [];

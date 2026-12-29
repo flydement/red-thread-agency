@@ -147,12 +147,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const snap=()=>JSON.stringify([e.state.m36Experience,rec(),love()]),was=snap(),w=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('full');};o.rollback=[oilOf('p0',['me','p0']),F.finish('letters',[],['me','p0'],{peer:'p0',tone:'sweet'}).ok,snap()===was];e.writeLiveSave=w;
    seed((s,p)=>{p.a5FreePlay={letters:{peer:'p0',from:'x',heat:99},scents:['bad'],oil:1};});open('letters');o.damaged=has('write','sweet');open('oil');
    o.scripts=Object.values(A5FreeMore.SCRIPTS).every(s=>s.beats.length===3&&s.beats.every(x=>x[1].length===3&&[0,1,2].includes(x[2])));
+   // menu: every play sits in exactly one short group, and each tab shows its own list
+   seed();if(!one('[data-freeplay-play]'))one('[data-freeplay-open]').click();
+   const ids=all('[data-freeplay-play]').map(x=>x.dataset.freeplayPlay),want25=Object.keys(A5FreeMore.PLAYS),sizes=all('[data-freeplay-group]').map(g=>g.querySelectorAll('[data-freeplay-play]').length);
+   o.menu=[want25.length===25&&want25.every(id=>ids.filter(x=>x===id).length===1),new Set(ids).size===ids.length,Math.max(...sizes)<=11];
+   o.tabs=all('[data-freeplay-tab]').map((t,i)=>{one('[data-freeplay-tab="'+i+'"]').click();const open=all('[data-freeplay-group]').filter(g=>!g.hidden),m=document.getElementById('m3Board');if(m.scrollWidth>m.clientWidth+2)o.wide.push('tab'+i);return open.length===1&&open[0].dataset.freeplayGroup===String(i);});
    seed();open('oil');guests('p0');press('start');return o;
   });
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' count');}
   assert.equal(Object.keys(o.runs).length,46);delete o.runs;
-  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],tease:[false,false,false],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
-  if(process.env.SHOT){await page.locator('.a5-step-dots').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SHOT+width+'slow.png'});}
+  assert.deepEqual(o,{wide:[],limits:[true,false],noHome:false,shop:[false,false,false,10],boxOne:false,night:[true,true],heat:[false,false,false,false],tease:[false,false,false],menu:[true,true,true],tabs:[true,true,true,true,true,true],reach:true,glow:[false,false,false],consent:[false,false],minor:[false,false],unwilling:false,minorMate:true,forged:[false,false,false],rollback:[false,false,true],damaged:true,scripts:true});
+  if(process.env.SHOT){await page.evaluate(()=>{const q=s=>document.querySelector('.a5-freeplay '+s);if(!q('[data-freeplay-tab]'))q('[data-freeplay-open]').click();q('[data-freeplay-tab="3"]').click();q('.a5-play-tabs').scrollIntoView();});await page.screenshot({path:process.env.SHOT+width+'menu.png'});}
   assert.deepEqual(errors,[]);await page.close();
  }console.log('PASS a5 slow nights: oil, lights, dice, letters, safe word, bath, room, box, cards, dance, holding back, hidden kiss, auction, pairs, back writing, blackout, candle, consent, ages, refusals, rollback and damaged data');
  }finally{await b.close();}
