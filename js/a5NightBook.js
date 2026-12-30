@@ -15,9 +15,12 @@
     ['牵手成功','dateshow',()=>3,c=>num(saved(c,'a5DateShowLog')?.pairs)],
     ['信箱里见过面的人','nightmail',()=>9,c=>num(saved(c,'a5NightMail')?.met)],
     ['别墅里玩过的花样','villa',()=>12,c=>uniq(rows(saved(c,'a5Villa')?.seen).filter(n=>int(n,0,11)))],
-    ['夜班车上的故事','taxi',()=>window.A5NightTaxi.TRIPS,c=>uniq(rows(saved(c,'a5NightTaxi')?.seen).filter(n=>int(n,0,window.A5NightTaxi.TRIPS-1)))]
+    ['夜班车上的故事','taxi',()=>window.A5NightTaxi.TRIPS,c=>uniq(rows(saved(c,'a5NightTaxi')?.seen).filter(n=>int(n,0,window.A5NightTaxi.TRIPS-1)))],
+    ['电台播过的话题','radio',()=>window.A5Radio.TOPICS,c=>uniq(rows(saved(c,'a5Radio')?.seen).filter(n=>int(n,0,window.A5Radio.TOPICS-1)))],
+    ['写真留下的布景','portrait',()=>window.A5PortraitNight.LOOKS,c=>uniq(rows(saved(c,'a5PortraitNight')?.seen).filter(n=>int(n,0,window.A5PortraitNight.LOOKS-1)))],
+    ['放映室看过的片子','film',()=>window.A5Film.FILMS,c=>uniq(rows(saved(c,'a5Film')?.seen).filter(n=>int(n,0,window.A5Film.FILMS-1)))]
   ];
-  const TITLES=[[0,'初来乍到'],[4,'夜里认得路的人'],[10,'常客'],[17,'夜色的主人'],[25,'整条街都为你留灯'],[33,'长夜本身']];
+  const TITLES=[[0,'初来乍到'],[4,'夜里认得路的人'],[10,'常客'],[17,'夜色的主人'],[25,'整条街都为你留灯'],[33,'长夜本身'],[42,'长夜与你']];
   const read=c=>SETS.map(([title,go,all,have])=>{const max=all(),n=Math.min(max,have(c));return {title,go,max,n,stars:Math.floor(n*3/max)};});
   const total=list=>list.reduce((s,x)=>s+x.stars,0),claimed=c=>Math.min(SETS.length*3,num(saved(c,KEY)?.claimed)),titleOf=n=>TITLES.filter(t=>n>=t[0]).at(-1)[1];
   function run(c,x){
