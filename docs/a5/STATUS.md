@@ -1,6 +1,10 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.196。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.197。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+
+## A5.197 · 电台、写真、放映室
+
+js/a5Radio.js（进度 a5Radio）、js/a5PortraitNight.js（进度 a5PortraitNight）、js/a5Film.js（进度 a5Film）都是 a5Programs.js 的独立页面，入口在 js/m3Desk.js 的 pages，须加载在 a5NightBook.js 之前。三个页面都按日期和名单重算结果，只有满足条件的收集才写入 seen；下播、收工、散场后的亲密选择仍走 K.ending() 和自由场每天一次的亲密结算。夜色图鉴现在有 14 项、最多 42 颗星。回归见 tests/a5-adult-modules.cjs。
 
 ## A5.190 · 四个独立页面
 
