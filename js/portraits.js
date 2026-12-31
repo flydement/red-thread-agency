@@ -343,23 +343,20 @@
       if (!bgMask[right] && isNearWhite(right)) { bgMask[right] = 1; queue[qTail++] = right; }
     }
 
+    // Same visiting order as before (left, right, up, down), without a new array per pixel.
+    const visit = (nb) => {
+      if (!bgMask[nb] && isNearWhite(nb)) {
+        bgMask[nb] = 1;
+        queue[qTail++] = nb;
+      }
+    };
     while (qHead < qTail) {
       const cur = queue[qHead++];
       const cx = cur % CW;
-      const cy = (cur / CW) | 0;
-      const neighbors = [];
-      if (cx > 0) neighbors.push(cur - 1);
-      if (cx < CW - 1) neighbors.push(cur + 1);
-      if (cy > 0) neighbors.push(cur - CW);
-      if (cy < CH - 1) neighbors.push(cur + CW);
-
-      for (let i = 0; i < neighbors.length; i++) {
-        const nb = neighbors[i];
-        if (!bgMask[nb] && isNearWhite(nb)) {
-          bgMask[nb] = 1;
-          queue[qTail++] = nb;
-        }
-      }
+      if (cx > 0) visit(cur - 1);
+      if (cx < CW - 1) visit(cur + 1);
+      if (cur >= CW) visit(cur - CW);
+      if (cur < total - CW) visit(cur + CW);
     }
 
     // 2. 边缘柔化羽化 + 测量头顶、面部中心、太阳穴发际与衣领坐标
