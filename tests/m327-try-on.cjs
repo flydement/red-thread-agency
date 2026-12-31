@@ -26,17 +26,20 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const q=p.locator('#m327ShopQuery');
   await q.fill('手 宝石');await q.press('Enter');assert.equal(await shop.locator('.m314-product').count(),1);
   assert.match(await shop.locator('.m314-product').innerText(),/宝石手链/);
-  await btn('buy-m321_hands_style').click();
-  assert.match(await p.locator('.m327-shop-compare').innerText(),/504 → 530/);
-  assert.match(await p.locator('.m327-shop-compare').innerText(),/魅力 \+2 · 性感 \+5 · 风骚 \+3/);
-  await p.getByText('查看试穿效果',{exact:true}).click();
-  assert(await shop.locator('[data-m314-wear=hands]').isVisible());
+  // M3.114 (e28b268): try-on moved from the purchase confirm dialog to a separate 「预览试穿」 dialog,
+  // and buying no longer asks for confirmation (js/n2Street.js:552-583).
+  await btn('preview-m321_hands_style').click();
+  const preview=p.locator('dialog.m344-purchase-dialog[open]');
+  assert.match(await preview.innerText(),/身体值 504 \/ \d+ → 530/);
+  assert.match(await preview.innerText(),/魅力 \+2 · 性感 \+5 · 风骚 \+3/);
+  assert(await preview.locator('[data-m314-wear=hands]').isVisible());
   assert(await shop.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  assert(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   assert.deepEqual(await read(),before);
-  await btn('clothing-cancel').click();assert.equal(await q.inputValue(),'手 宝石');
+  await btn('close-item-preview').click();assert.equal(await q.inputValue(),'手 宝石');
   await btn('clothing-bag').click();await p.locator('#n2ItemsOriginBtn').click();assert.equal(await q.inputValue(),'手 宝石');
   await btn('clothing-reset').click();assert.equal(await q.inputValue(),'');
-  await btn('buy-m321_hands_style').click();await btn('clothing-confirm').click();
+  await btn('buy-m321_hands_style').click();
   assert.deepEqual(await read(),{...before,cash:3650,owned:1});
   await btn('clothing-new').click();
   assert.match(await p.locator('#m310PartHeading').innerText(),/^手/);

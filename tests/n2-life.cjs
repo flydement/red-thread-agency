@@ -40,16 +40,19 @@ const assert=require('node:assert/strict');
   await el('[data-n2-life-tab=calendar]').click();
   assert.match(await el('.n2-life-week').innerText(),/茶馆小聚 · 个人甲/);
   assert.equal(await el('#modalSheet').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
+  await (async()=>{await page.evaluate(()=>{const r=GameEngine.state.n2Outings.at(-1);GameEngine.state.currentScene=N2Moments.scripts[r.place].scene;});await el('[data-n2-life-tab=calendar]').click();})(); // M3.195 (163544b): sign-in is only possible on site
   await el('[data-n2-life-act=attend]').click();
   assert.match(await el('#n2LifeFeedback').innerText(),/等待另一位/);
   assert.deepEqual(await snap(),{...before,roles:[['accepted',1]]});
   await el('#n2LifeClose').click();await switchTo(a);
   await el('[data-n2-life=calendar]').click();
   await page.evaluate(id=>{N2.profile(id).personalBalance=0;N2.save();},a);
+  await (async()=>{await page.evaluate(()=>{const r=GameEngine.state.n2Outings.at(-1);GameEngine.state.currentScene=N2Moments.scripts[r.place].scene;});await el('[data-n2-life-tab=calendar]').click();})(); // M3.195 (163544b): sign-in is only possible on site
   await el('[data-n2-life-act=attend]').click();
   assert.match(await el('#n2LifeFeedback').innerText(),/个人钱包余额不足/);
   assert.deepEqual((await snap()).roles,[['accepted',1]]);
   await page.evaluate(({id,balance})=>{N2.profile(id).personalBalance=balance;N2.save();},{id:a,balance:before.a});
+  await (async()=>{await page.evaluate(()=>{const r=GameEngine.state.n2Outings.at(-1);GameEngine.state.currentScene=N2Moments.scripts[r.place].scene;});await el('[data-n2-life-tab=calendar]').click();})(); // M3.195 (163544b): sign-in is only possible on site
   await el('[data-n2-life-act=attend]').click();
   assert.match(await el('#n2LifeFeedback').innerText(),/活动完成/);
   const after=await snap();assert.deepEqual(after,{...before,roles:[['done',2]],a:before.a-45,rapport:before.rapport+18});

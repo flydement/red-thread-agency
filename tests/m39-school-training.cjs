@@ -16,7 +16,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    e.state.members=[a,b];e.state.friends=[];e.state.dating=[];e.state.marriages=[];e.state.day=14;e.state.money=300000;
    N2.select(GameUI,a.id);N2.profile(a.id).personalBalance=130000;
    // An existing education enrollment must run independently.
-   N2.profile(a.id).educationProgram={from:'高中',to:'大专',due:21};N2.save();return [a.id,b.id];
+   // Enrollments without a subject default to 社会学 when the school opens (README: 未指定学科时默认归入「社会学」).
+   N2.profile(a.id).educationProgram={from:'高中',to:'大专',due:21,subject:'社会学'};N2.save();return [a.id,b.id];
   });
   const btn=id=>page.locator('[data-n2-street='+id+']');
   const school=()=>page.evaluate(()=>N2Street.school(GameUI));
@@ -32,11 +33,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(await page.evaluate(()=>M3Experience.trainingTiers.map(t=>[t.points,t.price,t.days])),
    [[10,2000,1],[50,10000,2],[100,20000,3],[250,50000,5],[500,100000,7]]);
   await school();await page.locator('#m39SchoolTraining > summary').click();
-  await btn('knowledge-500').click();assert.match(await page.locator('#n2StreetPanel').innerText(),/学习 7 天后回学校领取 500 点/);
-  await btn('trainingBack').click();assert.deepEqual(await read(),initial);
-  await btn('knowledge-500').click();await btn('trainingPay').click();
+  // M3.114 (e28b268) made the tier a one-tap purchase: the card shows the wait, and tapping it pays and enrolls.
+  assert.match(await btn('knowledge-500').locator('xpath=ancestor::article[1]').innerText(),/500 点[\s\S]*学习 7 天后可结业/);
+  assert.deepEqual(await read(),initial);
+  await btn('knowledge-500').click();
   assert.match(await page.locator('#n2StreetFeedback').innerText(),/第 21 天起/);
-  const enrolled={...initial,personal:30000,plan:{points:500,due:21,remaining:7}};
+  const enrolled={...initial,personal:30000,plan:{points:500,fast:false,due:21,remaining:7}}; // trainingCourse reports the A5 fast-study flag
   assert.deepEqual(await read(),enrolled);
   assert.equal(await btn('trainingFinish').count(),0);
   assert.equal(await page.evaluate(id=>M3Experience.finishTraining(id).ok,ids[0]),false);
@@ -57,7 +59,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.evaluate(()=>N2.openOwnProfile(GameUI));
   assert.match(await page.locator('#m36Experience > summary').innerText(),/500 点/);
   await page.locator('#m36Experience > summary').click();
-  assert.match(await page.locator('#m36Experience').innerText(),/实际性经历 0 次.*培训加分 500 点/s);
+  // Labels renamed: 实际性经历 → 累计互动次数 (A5.106 e1dd9a7), 培训加分 → 性知识培训加分.
+  assert.match(await page.locator('#m36Experience').innerText(),/累计互动次数\s*0 次.*性知识培训加分\s*500 点/s);
   await page.getByText('履历与当前关系',{exact:true}).click();
   assert.match(await page.locator('#m39ProfileTraining').innerText(),/性知识培训\s*1\s*次/);
   await school();await page.locator('#m39SchoolTraining > summary').click();

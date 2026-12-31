@@ -20,7 +20,7 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
       rows:[{id:'active',person:{...person,name:'顾静缘名字特意加很长用来验证位置'},stage:'ordained',points:20,history:[]},
             {id:'archived',person,stage:'reborn',points:1000,history:[{day:1,text:'已完成涅槃'}]}]
     };
-    window.MonasticLife={snapshot:()=>fixture};
+    window.MonasticLife={snapshot:()=>fixture,birthPeople:()=>[]}; // familyLife.js reads birthPeople since A5.106
     ui.renderMonasticLedger(document.getElementById('pane-manage'),'');
    });
    const desk=page.locator('#monasticDesk'),enroll=desk.locator('#monasticEnroll');

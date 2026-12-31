@@ -34,6 +34,9 @@ const assert=require('node:assert/strict');
     if(tab==='inbox')assert.equal(await p.locator('#county-inbox').isVisible(),true);
    }
    await p.locator('[data-tab="matchboard"]').click();
+   // A5.143 (23da16b): the matchboard keeps weekly goals behind the 本周目标 toggle.
+   const plan=p.locator('#pane-matchboard [data-agency-plan]');
+   if(await plan.getAttribute('aria-expanded')!=='true')await plan.click();
    assert.equal(await p.locator('#pane-matchboard .weekly-goal-strip').isVisible(),true);
    await opening.click();
    assert.equal(await p.locator('#manageTodoPage').isVisible(),true,'return to the management landing resets to todo');

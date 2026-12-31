@@ -24,7 +24,7 @@ const assert=require('node:assert/strict');
    const tiles=detail.locator('[data-neighbor-consent-person]');
    const relief=detail.locator('[data-neighbor-self-relief]'),votes=detail.locator('[data-neighbor-deep-consent]');
    const confirm=detail.locator('#neighborDeepConfirm');
-   async function open(){await opener.click();await detail.locator('[data-neighbor-extra=deep] summary').click();}
+   async function open(){await opener.click();await detail.locator('[data-neighbor-extra=deep] > summary').click(); /* nested activity <details> added later */}
    await open();await tiles.first().locator('.avatar-thumb').click();
    assert.equal(await votes.first().isDisabled(),true);
    assert.equal(await relief.count(),1);

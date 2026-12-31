@@ -66,41 +66,55 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const grid=await programs.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height,n.scrollWidth,n.clientWidth];}));
   assert(grid[0][0]<grid[1][0]);assert.equal(grid[0][1],grid[1][1]);assert(grid[2][1]>grid[0][1]);
   assert(grid.every(([, , ,h,s,c])=>h>=44&&s<=c+2));
-  await p.evaluate(()=>{N2.profile(N2.actor().id).theatrePrograms395=['cactus'];N2.openOwnProfile(GameUI);});
-  await p.locator('#m36Experience > summary').click();
-  await p.getByText('性表演类型',{exact:false}).filter({hasText:'1 / 36'}).click();
-  assert.equal(await p.locator('[data-m395-program]').count(),36);
+  // M3.168 (600dd93) moved 性表演类型 from the profile into personal settings; the catalogue has since grown past 36
+  // (industrial and park programs are opt-out and count as selected by default).
+  const theatreSummary=p.locator('.m3119-theatre-settings > details:first-child > summary');
+  const openTheatreSettings=async()=>{
+    await p.evaluate(()=>N2.settings(GameUI));
+    await theatreSummary.click();
+    const [shown,checked,total]=await Promise.all([theatreSummary.locator('span').innerText(),
+      p.locator('[data-m395-program]:checked').count(),p.locator('[data-m395-program]').count()]);
+    assert(total>36,'theatre catalogue lists every program');
+    assert.equal(shown,checked+' / '+total);
+  };
+  await p.evaluate(()=>{N2.profile(N2.actor().id).theatrePrograms395=['cactus'];});
+  await openTheatreSettings();
+  assert.equal(await p.locator('[data-m395-program="cactus"]').isChecked(),true);
   assert.match(await p.locator('[data-m398-show-rules]').textContent(),/后门不限时段/);
   await p.locator('[data-m395-program="cactus"]').uncheck();
   await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));
   await p.locator('#m394TheatreHostPerform').click();await p.locator('#m394Perform').click();
   assert.match(await p.locator('#m394Theatre').innerText(),/没有已勾选的节目/);
-  await p.evaluate(()=>N2.openOwnProfile(GameUI));
-  await p.locator('#m36Experience > summary').click();
-  await p.getByText('性表演类型',{exact:false}).filter({hasText:'0 / 36'}).click();
+  await openTheatreSettings();
+  assert.equal(await p.locator('[data-m395-program="cactus"]').isChecked(),false);
   await p.locator('[data-m395-program="cactus"]').check();
   await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));
   await p.locator('#m394TheatreHostPerform').click();await p.locator('#m394Perform').click();
   const check=(k,v)=>p.locator('#m394Theatre input[name="'+k+'"][value="'+v+'"]');
+  // M3.218.8 (c66f20e) moved the per-person consent boxes into a collapsible fold.
+  const confirm=async v=>{await p.locator('#m394ConfirmFold').evaluate(el=>{if(!el.open)el.open=true;});await check('confirm',v).check();};
   assert.equal(await p.locator('#m394Theatre [name=program]').count(),1);
   await check('program','cactus').check();
   assert.equal(await check('interact','观众丙').count(),0);
-  assert.equal(await p.locator('[data-m396-roster]:visible').count(),5);
+  // A5.34 (6248430): every picker shows six people per page, so the ten candidates split 6 + 4.
+  assert.equal(await p.locator('[data-m396-roster]:visible').count(),6);
   assert(await p.locator('#m398AudiencePrev').isDisabled());
   await check('audience','观众乙').check();
   await p.locator('#m398AudienceNext').click();
-  assert.equal(await p.locator('[data-m396-roster]:visible').count(),5);
+  assert.equal(await p.locator('[data-m396-roster]:visible').count(),4);
   assert.match(await p.locator('#m396GuestCount').innerText(),/已选 1.*第 2/s);
   await p.locator('#m398AudiencePrev').click();
   await check('audience','观众乙').uncheck();
   assert(await p.locator('.m394-roster').first().evaluate(node=>getComputedStyle(node).overflowY==='visible'));
+  // The name search is debounced (120 ms); wait for the filtered count instead of reading it immediately.
   await p.locator('#m396GuestName').fill('观众乙');
-  assert.match(await p.locator('#m396GuestCount').innerText(),/符合 1 位/);
+  await p.locator('#m396GuestCount',{hasText:/符合 1 位/}).waitFor();
   const visible=p.locator('[data-m396-roster]:visible');
   assert.match(await visible.innerText(),/观众乙.*29 岁 · 女/s);
   assert(await visible.locator('svg,img').count()>0);
   await check('audience','观众乙').check();
   await p.locator('#m396GuestName').fill('');
+  await p.locator('#m396GuestCount',{hasText:/符合 10 位/}).waitFor();
   await p.locator('#m396GuestGender').selectOption('M');
   await p.locator('#m396GuestAge').selectOption('36-45');
   assert.match(await visible.innerText(),/观众丙.*37 岁 · 男/s);
@@ -112,10 +126,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await check('audience','观众丙').check();await check('interact','观众丙').check();
   assert.match(await p.locator('#m394Quote').innerText(),/2,227/);
   assert(await p.locator('#m394Finish').isDisabled());
-  await check('confirm','演员甲').check();await check('confirm','观众乙').check();await check('confirm','观众丙').check();
+  await confirm('演员甲');await confirm('观众乙');await confirm('观众丙');
   await check('program','cactus').uncheck();assert(await p.locator('#m394Finish').isDisabled());
   await check('program','cactus').check();
-  await check('confirm','演员甲').check();await check('confirm','观众乙').check();await check('confirm','观众丙').check();
+  await confirm('演员甲');await confirm('观众乙');await confirm('观众丙');
   await p.locator('#m394Finish').click();
   assert.match(await p.locator('#m394Theatre').innerText(),/到账 ¥2,227.*指数 \+1 点.*身体值加成.*165.*风骚值加成.*165.*性感值加成.*247.*1 场.*观看 2 人次.*互动 1 次/s);
   assert(await p.locator('#m394Theatre').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
@@ -132,9 +146,11 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(await p.locator('#m394WatchPrograms label').allTextContents(),['屄入仙人掌']);
   await p.locator('#m394Lead').selectOption('演员丁');
   assert.equal(await p.locator('#m394WatchPrograms label').count(),12);
+  // R4.36 (07b29fd) pre-checks the programs last used at this venue; start the watch selection from a clean slate.
+  for(const box of await p.locator('#m394WatchPrograms input[name=program]:checked').all())await box.uncheck();
   await check('program','strip_dance').check();await check('join','yes').check();
   assert.match(await p.locator('#m394Quote').innerText(),/700/);
-  await check('confirm','观众乙').check();await check('confirm','演员丁').check();
+  await confirm('观众乙');await confirm('演员丁');
   await p.locator('#m394Finish').click();assert.match(await p.locator('#m394Theatre').innerText(),/已支付 ¥700/);
   const result=await p.evaluate(()=>{
     const e=GameEngine,n=N2,t=M394Theatre,s=e.state;

@@ -16,7 +16,8 @@ try{
   const panel=()=>p.locator('#m393PerformanceStats');
   async function open(){
     if(!await p.locator('#m36Experience').evaluate(el=>el.open))await p.locator('#m36Experience > summary').click();
-    if(!await panel().evaluate(el=>el.open))await panel().locator('summary').click();
+    // Later versions nest 故事汇/转场 folds inside the panel; open only its own summary.
+    if(!await panel().evaluate(el=>el.open))await panel().locator(':scope > summary').click();
   }
   async function totals(){
     const root=panel().locator('.m386-metrics').first();

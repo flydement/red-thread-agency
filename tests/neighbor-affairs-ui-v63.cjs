@@ -78,6 +78,9 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
     GameUI.renderManage();
    },threadId);
    assert.equal(await act('keep').count(),0);
+   // c6c1fcf / README: exposure that would end a marriage now goes to a 县城来信 choice; pick 立刻离婚.
+   assert.equal(await p.evaluate(f=>Boolean(MarriageReconciliation.pending(GameEngine,GameEngine.state.marriages.find(m=>m.id===f.left))),f),true);
+   assert.equal(await p.evaluate(f=>{const r=MarriageReconciliation.resolve(GameEngine,f.left,'divorce');GameUI.renderManage();return r.ok;},f),true);
    assert.equal(await act('divorce').count(),0);
    assert.match(await desk.locator('[data-neighbor-affair-thread]').innerText(),/关系已公开/);
    assert.equal(await p.evaluate(f=>GameEngine.state.marriages.some(m=>m.id===f.left),f),false);

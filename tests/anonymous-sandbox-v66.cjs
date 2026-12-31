@@ -9,7 +9,10 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8966';
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto(base);
    const before=await p.evaluate(()=>{
-    const e=GameEngine,s=e.state;
+    // v100 (5379600): the sandbox button opens an isolated test save, so the fixture is seeded inside that save.
+    const e=GameEngine;
+    if(!e.enterSandbox('fresh').ok)throw Error('sandbox not entered');
+    const s=e.state;
     const existing=s.members[0];
     existing.anonymousPregnancyPreference=false;
     e.updateSandboxSpawn({enabled:true,minAge:16,maxAge:16,preferPregnant:true,femalePct:0});

@@ -33,7 +33,11 @@ try{
   assert.equal(data.counts['佛教'],8);assert.equal(data.counts['道教'],5);assert.equal(data.counts['印度教'],1);
   for(const [i,r] of data.rows.entries()){
     assert.equal(r.nationality,'印度');assert.equal(r.faith,['印度教','佛教'][i]);
-    assert.equal(r.all.length,2);assert(r.all.every(x=>x.startsWith(r.gender.toLowerCase()+'_m390_india')));
+    // A5.6 (b43bd30) added studio India portraits (16 female, 24 male) alongside the two M3.89 ones per gender.
+    const g=r.gender.toLowerCase();
+    assert.equal(r.all.length,g==='f'?18:26);
+    assert.equal(r.all.filter(x=>x.startsWith(g+'_m390_india')).length,2);
+    assert(r.all.every(x=>x.startsWith(g+'_m390_india')||x.startsWith(g+'_a56_'+g+'_india_')));
     assert(r.all.includes(r.picked));assert.equal(r.actual,true);
   }
   await page.locator('#n2OwnGoSettings').click();

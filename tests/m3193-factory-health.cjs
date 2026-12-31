@@ -19,8 +19,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    e.state.m36Experience=Object.fromEntries(e.state.members.map(p=>['p:'+p.id,{accepted386:['hand','foot','oral','chest','vaginal','anal']} ]));
    const clear=()=>{for(const p of e.state.members)delete N2.profile(p.id).health174;};
    const acts=(id,k)=>Number(e.state.m36Experience?.['p:'+id]?.details386?.acts?.[k]||0);
-   const run=key=>t.finish({mode:'perform',key,audience:['w1','w2','g','v'],interact:['w1','w2','g'],
-    confirmed:['s','w1','w2','g','v'],performStamp:e.state.m3169IndustryStage?.shows||0});
+   // R4.62 (6dff852): low-health wear is confirmed in-page (confirmLowWearDialog → preConfirm), not via window.confirm.
+   const confirmLow=()=>h.preConfirm(e,e.state.members.flatMap(p=>['overall',...h.read(e,p.id).parts.map(q=>q.id)].map(k=>({key:p.id+'::'+k}))));
+   const run=key=>(confirmLow(),t.finish({mode:'perform',key,audience:['w1','w2','g','v'],interact:['w1','w2','g'],
+    confirmed:['s','w1','w2','g','v'],performStamp:e.state.m3169IndustryStage?.shows||0}));
    const rows=[['crew_power','pelvis',0,'vaginal',2],['crew_dust','pelvis',40,'vaginal',2],
     ['crew_site','pelvis',50,'vaginal',2],['crew_tongue','pelvis',70,'vaginal',2],['crew_hold','chest',70,'chest',2],
     ['crew_back','anus',0,'anal',2],['crew_finish','mouth',0,'oral',2],['crew_close','pelvis',0,'vaginal',10],
@@ -63,7 +65,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(result.disease,[true,true,true,true]);assert.deepEqual(result.abdomen,[false,false,false,true,true,true]);
   const anal=p.locator('[data-n2-street="clinic-treatment-anal-prolapse-repair"]');
   const jaw=p.locator('[data-n2-street="clinic-treatment-jaw-realignment"]');
-  assert(await p.locator('[data-n2-street="repair-anus"]').isDisabled());
+  // A5.47 (1e168e2): parts with a dedicated course are listed only under 特殊状态与疗程, not as a disabled generic repair.
+  assert.equal(await p.locator('[data-n2-street="repair-anus"]').count(),0);
   const balance=()=>p.evaluate(()=>N2.balance('s','personal')),prior=await balance();
   await anal.click();assert.equal(await balance(),prior-500);
   assert(await anal.isDisabled());

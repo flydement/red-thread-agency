@@ -36,21 +36,21 @@ const {chromium}=require('playwright');
    assert.match(await html('#modalSheet').innerText(),/我的档案.*林测试/);
    assert.equal(await html('#modalSheet input, #modalSheet select').count(),0);
    await html('#n2CloseProfileTop').click();
-   await html('#n2CommerceStreet').click();assert.equal(await html('.n2-storefront').count(),5);
+   await html('#n2CommerceStreet').click();assert.ok(await html('.n2-storefront').count()>=5); // the street keeps adding shops
    assert.equal(await html('#modalSheet').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
    await html('[data-n2-street=clinic]').click();
+   // M3.114 (e28b268): simple purchases complete on the button, without a confirm dialog.
    await html('[data-n2-street=temporary]').click();
-   await html('[data-n2-street=confirm]').click();
    assert.equal(await p.evaluate(id=>N2.protected(id),ids[0]),true);
    assert.equal(await p.evaluate(()=>FamilyLife.canFatherBirth(N2.actor())),false);
    await html('[data-n2-street=back]').click();await html('[data-n2-street=shop]').click();
-   await html('[data-n2-street=fashion]').click();await html('[data-n2-street=confirm]').click();
+   await html('[data-n2-street=fashion]').click();
    assert.equal(await p.evaluate(()=>N2.profile(N2.actor().id).charm),55);
    await html('[data-n2-street=back]').click();await html('[data-n2-street=careers]').click();
-   const market=html('#n2StreetPanel select');
-   const job=await market.locator('option').filter({hasNotText:/请选择|教师/}).first().getAttribute('value');
-   await market.selectOption(job);await html('[data-n2-street=apply]').click();
-   await html('[data-n2-street=confirm]').click();
+   // M3.127 (a555521): careers are picked from a searchable button list and applied without a confirm dialog.
+   const job=await html('[data-m3127-job]').filter({hasNotText:/教师/}).first().getAttribute('data-m3127-job');
+   await html('[data-m3127-job="'+job+'"]').click();await html('[data-n2-street=apply]').click();
+   await p.waitForFunction(job=>N2.actor().job===job,job);
    assert.equal(await p.evaluate(()=>N2.actor().job),job);
    await html('[data-n2-street=back]').click();await html('[data-n2-street=close]').click();
    await html('.desk-tabs [data-tab=dossiers]').click();
@@ -62,7 +62,7 @@ const {chromium}=require('playwright');
    await html('#n2HotelGuest').selectOption(ids[1]);await html('[data-n2-street=continue]').click();
    assert.equal(await html('#n2HotelGuestRisk').count(),0,'protection removes risk option');
    await html('#n2HotelActorAgree').check();assert.equal(await html('[data-n2-street=checkin]').isDisabled(),true);
-   await html('#n2HotelGuestAgree').check();await html('[data-n2-street=checkin]').click();
+   await html('[id^=n2HotelGuestAgree]').first().check();await html('[data-n2-street=checkin]').click(); // consent is per companion (n2HotelGuestAgree_<i>)
    assert.match(await html('#modalSheet').innerText(),/已入住/);
    await p.evaluate(()=>GameUI.closeModal());
    await html('.desk-tabs [data-tab=manage]').click();await html('#pane-manage [data-n2-section=anonymous]').click();

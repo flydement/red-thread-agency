@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const url=process.env.BASE_URL||'http://127.0.0.1:8769';
-const saveKey='red_thread_agency_save_v1';
+// A5 (a3204a3) uses its own save keys; the test reads whichever slot GameEngine.currentSaveKey() writes.
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
  try {
@@ -79,6 +79,10 @@ const saveKey='red_thread_agency_save_v1';
       e.state.day+=7;
       const sequence=innerWidth===390?[.999,0,0]:[0,0];
       h.weekly(e,()=>sequence.shift()??.999);
+      // c6c1fcf / README: discovery that would end the marriage waits for a 县城来信 choice; take 立刻离婚.
+      const pendingMarriage=e.state.marriages.find(x=>x.id===mid);
+      if(!pendingMarriage||!MarriageReconciliation.pending(e,pendingMarriage))throw Error('discovery did not open a reconciliation letter');
+      if(!MarriageReconciliation.resolve(e,mid,'divorce').ok)throw Error('reconciliation divorce failed');
       const d=e.state.dating.find(x=>x.male.id===lead||x.female.id===lead);
       const former=e.state.members.find(x=>x.id===spouse);
       if(e.state.marriages.some(x=>x.id===mid)||!d||!former||d.female.id!==ids[0])throw Error('divorce/promotion');
@@ -99,9 +103,12 @@ const saveKey='red_thread_agency_save_v1';
       return {former:former.id,first:d.id,key:t.id};
    },f);
    assert.equal(out.key,pre.first);
+   // The manual 立刻离婚 choice shows the 已离婚 result dialog over the profile; acknowledge it and reopen the profile.
+   if(await page.locator('#relationshipEndAck').count())await page.locator('#relationshipEndAck').click();
+   await page.evaluate(id=>{const d=GameEngine.state.dating.find(x=>x.id===id);GameUI.openCharacterProfileModal(d.female,{isDating:true,datingId:d.id,role:'female'});},out.first);
    assert.match(await page.locator('#profileRelationshipHistory').innerText(),/第三者/);
    assert.ok((await page.locator('#profileRelationshipHistory').innerText()).includes(f.leadName));
-   const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),saveKey);
+   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem(GameEngine.currentSaveKey())));
    const savedDate=saved.dating.find(x=>x.id===out.first);
    assert.equal(savedDate.female.relationshipHistory[0].otherId,f.lead);
    assert.equal(savedDate.female.portraitStyling.style,'sultry');
@@ -160,7 +167,10 @@ const saveKey='red_thread_agency_save_v1';
   assert.equal(await q.locator(`#secretCandidate option[value="${force.id}"]`).count(),0);
   assert.equal(await q.evaluate(({mid,id})=>HouseholdRelations.inviteSecret(GameEngine,mid,'male',id,'force').ok,force),false,'engine rejects an unchecked same-sex force');
   await q.locator('#secretSameSex').check();
-  assert.match(await q.locator(`#secretCandidate option[value="${force.id}"]`).innerText(),/同性/);
+  // M3.102 moved the 同性 marker out of the option label into #m3102SecretDetails for the selected candidate.
+  assert.equal(await q.locator(`#secretCandidate option[value="${force.id}"]`).count(),1);
+  await q.locator('#secretCandidate').selectOption(force.id);
+  assert.match(await q.locator('#m3102SecretDetails').innerText(),/同性/);
   await q.locator('#secretSameSex').uncheck();
   assert.equal(await q.locator(`#secretCandidate option[value="${force.id}"]`).count(),0);
   await q.locator('#secretSameSex').check();
@@ -199,7 +209,7 @@ const saveKey='red_thread_agency_save_v1';
   await q.locator('#profileJumpAttributes').click();
   await q.locator('#profileTargetTrait').selectOption('flirtatious');
   await q.locator('[data-use-prop="prop_trait_coach"]').click();
-  const storedForce=await q.evaluate(k=>JSON.parse(localStorage.getItem(k)).marriages[0].outsideRelations[0],saveKey);
+  const storedForce=await q.evaluate(()=>JSON.parse(localStorage.getItem(GameEngine.currentSaveKey())).marriages[0].outsideRelations[0]);
   assert.equal(storedForce.person.mainTrait,'flirtatious');
   assert.equal(storedForce.consent.third,false);
   console.log('PASS forced same-sex without rewriting orientation or consent, and private manual coaching');

@@ -1,7 +1,8 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
-const formal = 'red_thread_agency_save_v1', practice = 'red_thread_agency_practice_v1';
+// A5 is a standalone release with its own save keys (a3204a3, js/engine.js SAVE_KEY / PRACTICE_SAVE_KEY).
+const formal = 'red_thread_agency_a5_save_v1', practice = 'red_thread_agency_a5_practice_v1';
 (async () => {
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
  try{
@@ -17,9 +18,12 @@ const formal = 'red_thread_agency_save_v1', practice = 'red_thread_agency_practi
       formal:localStorage.getItem(formal),practice:JSON.parse(localStorage.getItem(practice)),full:TodayPressure.unlimited(e)};
    },{formal,practice});
    const sandbox=()=>p.locator('#openDebugBtn').click();
+   // Fast-forward (js/m3Tools.js advance) runs asynchronously behind a #m3Progress dialog; wait for it to finish.
    const jump=async id=>{
+    const day=await p.evaluate(()=>GameEngine.state.day);
     await p.getByText('⏩ 时间快进',{exact:true}).click();
     await p.locator('#'+id).click();
+    await p.waitForFunction(day=>!document.getElementById('m3Progress')&&GameEngine.state.day!==day,day,{timeout:60000});
    };
    await sandbox();
    const intro=await state();assert.equal(intro.sandbox,true);assert.equal(intro.formal,original);

@@ -49,9 +49,13 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const blocked=M386ExperienceDetails.healthBlock(e,[m.male,m.female],{types:['fist']});
    const wrongBlock=M386ExperienceDetails.healthBlock(e,[m.male,m.female],{types:['oral']});
    const before=val('mouth').value,energy=N2.getEnergy(m.female.id),warn=[];
-   window.confirm=msg=>{warn.push(msg);return false;};
+   // R4.62 (6dff852) replaced window.confirm with in-page notices: without a page confirmation the
+   // low-health activity is refused and the themed notice lists the projected drop.
    const cancelled=pwTest.act(['oral']);const afterCancel=[val('mouth').value,N2.getEnergy(m.female.id)];
-   window.confirm=msg=>{warn.push(msg);return true;};
+   const notice=document.getElementById('r4ConfirmDialog');warn.push(notice?.innerText||'');
+   notice?.querySelector('[data-r4-cancel]')?.click();
+   // The in-page confirmation (confirmLowWearDialog) records the confirmed rows via preConfirm.
+   h.preConfirm(e,[{key:m.female.id+'::mouth'}]);
    const ok=pwTest.act(['oral']);const afterOK=[val('mouth').value,val('mouth').cleanliness];
    e.state.day++;h.recoverDay(e.state);h.recoverDay(e.state);
    return {blockedBefore,blocked,wrongBlock,before,energy,cancelled,afterCancel,ok,afterOK,warn,night:[val('mouth').value,val('mouth').cleanliness,val('feet').value,val('feet').cleanliness]};
@@ -59,15 +63,18 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(result.blockedBefore,'');assert.match(result.blocked,/阴部健康度/);assert.equal(result.wrongBlock,'');
   assert.equal(result.cancelled.ok,false);assert.deepEqual(result.afterCancel,[result.before,result.energy]);
   assert(result.ok.ok);assert.deepEqual(result.afterOK,[19,90]);
-  assert.equal(result.warn.length,2);assert.match(result.warn[0],/口部：21 → 19/);
+  assert.equal(result.warn.length,1);assert.match(result.warn[0],/健康度偏低[\s\S]*口部\s*21\s*→\s*19/);
   assert.deepEqual(result.night,[29,100,0,60]);
   await p.evaluate(()=>{N2.profile(N2.actor().id).personalBalance=300;N2Street.openShop(GameUI,'clinic');});
-  await p.locator('[data-n2-street="repair-feet"]').click();
+  // M3.218.6 (777f658): zero-health parts are no longer a one-off ¥200 repair; feet go through the
+  // 5-day consecutive 「足踝扭伤康复」 course (¥180 per day), restoring 60 on completion.
+  assert.equal(await p.locator('[data-n2-street="repair-feet"]').count(),0);
+  await p.locator('[data-n2-street="clinic-treatment-zero-health-feet"]').click();
   const fixed=await p.evaluate(()=>{
-    const id=N2.actor().id,foot=M3174ProfileHealth.read(GameEngine,id).parts.find(x=>x.id==='feet');
-    return [foot.value,foot.cleanliness,N2.balance(id,'personal')];
+    const id=N2.actor().id,h=M3174ProfileHealth.read(GameEngine,id),foot=h.parts.find(x=>x.id==='feet');
+    return [foot.value,foot.cleanliness,N2.balance(id,'personal'),N2.profile(id).health174.conditions.zero_health_feet?.completed];
   });
-  assert.deepEqual(fixed,[60,60,100]);
+  assert.deepEqual(fixed,[0,60,120,1]);
   assert.deepEqual(errors,[]);
   await p.close();console.log('PASS mapped wear, committed receipt, low-health confirmation and overnight caps',width,height);
  }

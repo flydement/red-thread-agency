@@ -51,7 +51,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await select(ids.b,13);await go();await part.locator('[data-m34-act=accept]').click();
    after=await read();assert.equal(after.count,1);assert.deepEqual(after.each,[1,1]);
    assert.equal(after.money,baseline.money);assert.deepEqual(after.bals,baseline.bals);assert.equal(after.pregnancy,baseline.pregnancy);
-   assert(await part.locator('[data-m34-kind=closeness]').isDisabled());
+   // M3.75 (ef52ebd): a same-day repeat closeness invite is allowed with fresh consent; the finished one cannot be accepted twice.
+   assert(await part.locator('[data-m34-kind=closeness]').isEnabled());
    assert.equal(await p.evaluate(()=>M3PartnerInvites.act('accept').ok),false);
    await select(ids.a,14);await go();await part.locator('[data-m34-kind=closeness]').click();
    await select(ids.b,16);await go();assert.match(await part.innerText(),/上一封邀约已到期/);

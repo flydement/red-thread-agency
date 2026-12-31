@@ -8,7 +8,9 @@ const assert=require('node:assert/strict');
    const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.error(e.stack);});
    await p.goto(process.env.BASE_URL||'http://127.0.0.1:8974');
    const build = await p.locator('script[src^="js/main.js?"]').getAttribute('src');
-   assert.equal(await p.locator('#gameVersion').textContent(),'v'+new URLSearchParams(build.split('?')[1]).get('v'));
+   // js/main.js: numeric builds show "v<id>", preview builds (r…/a…) show "<ID> 预览".
+   const release=new URLSearchParams(build.split('?')[1]).get('v');
+   assert.equal(await p.locator('#gameVersion').textContent(),/^\d/.test(release)?'v'+release:release.toUpperCase()+' 预览');
    const fixture=await p.evaluate(()=>{
     const e=GameEngine;e.enterSandbox('fresh');const s=e.state;CountyChronicle.setAdults(e,true);CountyChronicle.sandboxStory(e,'family');
     const m=s.marriages[0];Object.assign(m.male,{name:'已婚测试主角',age:33});
@@ -20,8 +22,12 @@ const assert=require('node:assert/strict');
    });
    const sel=p.locator('[data-anonymous-person]');
    const opt=(i,id)=>sel.nth(i).locator(`option[value="${id}"]`);
-   assert.match(await opt(0,fixture.married).textContent(),/33 岁.*已婚/);
-   assert.match(await opt(0,fixture.single).textContent(),/29 岁.*单身/);
+   // The picker now groups options under 单身/已婚/其他关系 optgroups; each option shows name, gender and age.
+   const group=o=>o.evaluate(el=>[el.closest('optgroup')?.label,el.dataset.personStatus]);
+   assert.match(await opt(0,fixture.married).textContent(),/已婚测试主角.*33 岁/);
+   assert.deepEqual(await group(opt(0,fixture.married)),['已婚','married']);
+   assert.match(await opt(0,fixture.single).textContent(),/单身旅客.*29 岁/);
+   assert.deepEqual(await group(opt(0,fixture.single)),['单身','single']);
    await p.locator('[data-anonymous-filter=married]').click();
    assert.equal(await opt(0,fixture.single).evaluate(e=>e.hidden),true);
    await sel.nth(0).selectOption(fixture.married);
@@ -48,7 +54,9 @@ const assert=require('node:assert/strict');
    await jump('anonymousParticipants').click();
    assert.equal(await p.locator('#anonymousParticipants').evaluate(el=>el===document.activeElement),true);
    if(width<=540){
-    const [first,second]=await Promise.all([sel.nth(0).boundingBox(),sel.nth(1).boundingBox()]);
+    // M3.103: each participant <select> is visually replaced by the portrait picker button placed right after it.
+    const trigger=i=>sel.nth(i).locator('xpath=following-sibling::button[contains(@class,"m3103-picker-button")][1]');
+    const [first,second]=await Promise.all([trigger(0).boundingBox(),trigger(1).boundingBox()]);
     assert.ok(Math.abs(first.y-second.y)<1&&second.x>first.x&&first.height>=44&&second.height>=44);
     assert.ok(await p.locator('.anonymous-desk').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    }
@@ -98,6 +106,9 @@ const assert=require('node:assert/strict');
    await menu.selectOption('courtyard_inn');
    const free=p.locator('[data-anonymous-venue-event=find_a_detail]');
    const paid=p.locator('[data-anonymous-venue-event=packet_picnic]');
+   // M3.141 (1602a58): scene activities sit in a fold that starts closed.
+   const fold=p.locator('details[data-anonymous-scene-fold=eventsOpen]');
+   if(!await fold.evaluate(el=>el.open))await fold.locator('summary').click();
    assert.match(await free.textContent(),/免费/);
    assert.match(await paid.textContent(),/¥18/);
    await free.click();

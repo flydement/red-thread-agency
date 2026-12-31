@@ -76,7 +76,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const result=await get();
    assert.deepEqual(result.slice(0,2),[1746,all.office]);
    assert.deepEqual(result.slice(2),[{social:1,duo:1,group:1},{social:1,duo:1,group:1},{social:0,duo:0,group:1}]);
-   assert.deepEqual(await page.evaluate(ids=>ids.map(id=>String(M3Experience.count(GameEngine,id))),ids),['2','2','1','1','1']);
+   // A5.117 (cdec4d1): a multi-person session adds one count per other participant, so the 5-person group adds 4 each.
+   assert.deepEqual(await page.evaluate(ids=>ids.map(id=>String(M3Experience.count(GameEngine,id))),ids),['5','5','4','4','4']);
    assert.deepEqual(errors,[]);console.log('PASS',viewport.width,viewport.height,'select all, clear, consent reset, prop category and group default');await page.close();
   }
  }finally{await browser.close();}

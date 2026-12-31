@@ -15,10 +15,12 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
     const m=e.state.marriages[0];m.male.name='亲生父亲';m.male.age=36;m.female.name='公开母亲';m.female.age=31;
     const existing=m.children[0];existing.id='ordinary_life_test';existing.nickname='公开子女小川';existing.gender='m';
     Object.assign(existing,{birthYear:e.state.year,birthMonth:e.state.month,age:0});
+    // Children keep the parent names recorded at birth (householdParentLabels); keep them in step with the renamed fixture.
+    if(Array.isArray(existing.householdParentIds))existing.householdParentLabels=existing.householdParentIds.map(id=>id===m.male.id?m.male.name:id===m.female.id?m.female.name:'');
     const c2={...existing,id:'sibling_life_test',nickname:'同母妹妹',gender:'f',householdOrigin:'亲生子女',
       householdParentIds:[m.female.id,'not_shared_father'],householdParentLabels:[m.female.name,'其他父亲']};m.children.push(c2);
-    const r=h.sandboxAdd(e,m.id,'male','F','all').row;Object.assign(r.person,{age:29,name:'秘密母亲'});
-    if(!SecretFamily.begin(e,r.id).ok||!SecretFamily.sandboxFinish(e,r.id).ok)throw Error('secret child fixture');
+    const r=h.sandboxAdd(e,m.id,'male','F','all').row;Object.assign(r.person,{age:29,name:'秘密母亲',isUnmarriedPregnant:false,pregnant:false}); // random fixtures can start pregnant
+    {const b=SecretFamily.begin(e,r.id);const f=b.ok?SecretFamily.sandboxFinish(e,r.id):b;if(!f.ok)throw Error('secret child fixture: '+f.msg);}
     const secret=SecretFamily.forPerson(e,m.male.id).find(r=>r.child);
     secret.child.nickname='秘密子女小禾';secret.child.gender='f';
     GameUI.setTab('marriages');
@@ -51,7 +53,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    await p.locator('#childLifeLeave').click();
    assert.match(await p.locator('#childLifeFeedback').innerText(),/已独立/);
    await p.locator('#childLifeProfile').click();
-   assert.match(await p.locator('#profileParentLinks').innerText(),/亲生父亲[\s\S]*公开母亲/);
+   {const t=await p.locator('#profileParentLinks').innerText();assert.match(t,/亲生父亲/);assert.match(t,/公开母亲/);} // links are listed mother first since the parentage review (v101)
    const linkage=await p.evaluate(f=>{
     const e=GameEngine,l=FamilyLife,h=HouseholdRelations;
     const secret=l.view(e,f.secret,f.father);

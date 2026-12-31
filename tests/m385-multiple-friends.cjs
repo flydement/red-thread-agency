@@ -34,15 +34,24 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const other=r=>[r.male.id,r.female.id].find(id=>id!=='m385-a');
     return {friends:s.friends.map(other).sort(),dating:s.dating.map(other),members:s.members.map(p=>p.id).sort(),pending:s.platonicFriends.length};
    });
-   assert.deepEqual(await current(),{friends:['m385-c','m385-d','m385-f'],dating:[],members:['m385-b'],pending:0});
+   // M3.129 (9ee3c68) made friendship bilateral: befriended members stay in the member roster.
+   const roster=['m385-a','m385-b','m385-c','m385-d','m385-f'];
+   assert.deepEqual(await current(),{friends:['m385-c','m385-d','m385-f'],dating:[],members:roster,pending:0});
    const btn=row('c').locator('[data-n2-fdating]');
    assert.equal(await btn.isEnabled(),true);
+   // M3.129 (9ee3c68): 推进交往 opens the personal relationship panel, where 要求正式交往 makes the request.
    await btn.click();
-   assert.deepEqual(await current(),{friends:['m385-d','m385-f'],dating:['m385-c'],members:['m385-b'],pending:0});
+   await page.locator('#n2RelativeActor').check();await page.locator('#n2RelativeTarget').check();
+   await page.locator('[data-n2-relative=dating]').click();
+   await page.waitForFunction(()=>GameEngine.state.dating.length===1);
+   await page.evaluate(()=>{GameUI.manageSubTab='friends';GameUI.setTab('manage');});
+   // Starting to date still moves both partners out of the member roster.
+   const afterDating={friends:['m385-d','m385-f'],dating:['m385-c'],members:['m385-b','m385-d','m385-f'],pending:0};
+   assert.deepEqual(await current(),afterDating);
    assert.equal(await row('d').locator('[data-n2-fdating]').isEnabled(),false);
    assert.match(await row('d').innerText(),/已有正式交往/);
    await page.reload({waitUntil:'domcontentloaded'});
-   assert.deepEqual(await current(),{friends:['m385-d','m385-f'],dating:['m385-c'],members:['m385-b'],pending:0});
+   assert.deepEqual(await current(),afterDating);
    assert.deepEqual(errors,[]);
    console.log('PASS',width,height,'ordinary and saved friend rows, remove one only, advance chosen pair, reload');
    await page.close();

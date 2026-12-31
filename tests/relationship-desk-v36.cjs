@@ -95,6 +95,9 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    assert.equal(await p.evaluate(({a})=>GameEngine.state.marriages.some(m=>m.id===a),f),true,'cancelling a negotiated change still works');
    await p.locator('#officeApply').click();
    await p.locator('#btnConfirmDivorce').click();
+   // A later release shows an 已离婚 result dialog after any divorce; acknowledge it before returning to the desk.
+   await p.locator('#relationshipEndAck').click();
+   await p.locator('#modalOverlay').waitFor({state:'hidden'});
    const resolved=await p.evaluate(({a,xPerson,x,y,z,original})=>{
     const e=GameEngine,h=HouseholdRelations;
     const d=e.state.dating.find(d=>d.female.id===xPerson);

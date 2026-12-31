@@ -19,7 +19,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const [a,b]=el.children;return b.getBoundingClientRect().top-a.getBoundingClientRect().bottom>=8;
   }));
   await theatre.locator('[data-m398-show-rules] > summary').click();
-  assert.equal(await theatre.locator('.m3119-rule-list > div:visible').count(),48);
+  assert.equal(await theatre.locator('.m3119-rule-list > div:visible').count(),60); // theatre catalogue has 60 programs since A5 (industrial and park programs added)
   assert.ok(await theatre.locator('.m3119-rule-list').evaluate(el=>el.children[1].getBoundingClientRect().top-el.children[0].getBoundingClientRect().bottom>=5));
   assert.equal(await theatre.locator('[data-m398-show-rules]').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   await theatre.locator('[data-m398-show-rules] > summary').click();

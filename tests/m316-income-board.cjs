@@ -22,7 +22,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const filter=id=>p.locator('[data-m3-income-filter='+id+']');
    const day=n=>p.evaluate(n=>{GameEngine.state.day=n;N2.save();GameUI.renderAll();},n);
    const sheet=p.locator('#m3Income');
-   await open();assert.match(await sheet.innerText(),/文创市集盘货[\s\S]*第 4 天结束/);
+   await open();assert.match(await sheet.innerText(),/文创市集盘货[\s\S]*限时至第 4 天/);
    assert.equal(await p.evaluate(()=>M3Income.act('hire','night-close').ok),false);
    await filter('nearby').click();assert.equal(await work('creative-stock').count(),0);assert.equal(await work('sort').count(),1);
    assert.equal(await filter('nearby').getAttribute('aria-pressed'),'true');

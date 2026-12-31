@@ -39,7 +39,7 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
    const neighborJump=desk.locator('#neighborAffairArrangeJump');
    if(mobile){
     assert((await neighborJump.boundingBox()).height>=44);
-    assert((await desk.locator('[data-neighbor-filter=all]').boundingBox()).height>=44);
+    assert((await desk.locator('[data-neighbor-filter=all][aria-pressed]').boundingBox()).height>=44);
     await neighborJump.click();
     assert.equal(await desk.locator('#neighborAffairActor').evaluate(el=>el===document.activeElement),true);
    }else assert.equal(await neighborJump.isVisible(),false);
@@ -56,20 +56,23 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
    assert.equal(await thread.locator('[aria-current="true"]').count(),1);
    assert(await noOverflow(companion));assert(await noOverflow(thread));
    const targetSelect=companion.locator('#pcTarget');
-   const selectBefore=await targetSelect.boundingBox();
+   // M3.103: the native <select> is visually replaced by the portrait picker button placed right after it.
+   const picker=targetSelect.locator('xpath=following-sibling::button[contains(@class,"m3103-picker-button")][1]');
+   const selectBefore=await picker.boundingBox();
    await targetSelect.selectOption(fixture.other);
-   const selectAfter=await targetSelect.boundingBox();
-   assert.equal(selectAfter.height,mobile?44:40,'object chooser stays compact without shrinking tap height');
+   const selectAfter=await picker.boundingBox();
+   assert.ok(selectAfter.height>=(mobile?44:40),'object chooser keeps tap height');// M3.103 picker shows the full name and may wrap it; the width must not stretch.
    assert.equal(selectAfter.width,selectBefore.width,'long selected names do not stretch the chooser');
    assert.ok(selectAfter.width<=256);
    const pcJump=companion.locator('#pcSelectedJump');
    if(mobile){
     const pairedBounds=await thread.locator('.avatar-thumb').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()));
     assert(Math.abs(pairedBounds[0].y-pairedBounds[1].y)<10&&pairedBounds[1].left-pairedBounds[0].right<145,'avatars remain adjacent instead of spreading across the landscape pane');
-    const filters=await companion.locator('[data-pc-list-mode]').evaluateAll(els=>els.map(el=>({
+    const filters=await companion.locator('[data-pc-list-mode][aria-pressed]') /* A5.166 KPI strip reuses data-pc-list-mode */.evaluateAll(els=>els.map(el=>({
       top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height
     })));
-    assert(filters.every(btn=>btn.top===filters[0].top&&btn.height>=44),'companion filters share one touch-friendly row');
+    // The chips now carry counts (全部 0, 已结束 1), so on narrow panes four of them may wrap onto two rows; each stays a full tap target.
+    assert(filters.every(btn=>btn.height>=44)&&new Set(filters.map(btn=>btn.top)).size<=2,'companion filters stay touch-friendly');
     assert((await pcJump.boundingBox()).height>=44);
     await pcJump.click();
     assert.equal(await companion.locator('#pcSelectedPreview').evaluate(el=>el===document.activeElement),true);

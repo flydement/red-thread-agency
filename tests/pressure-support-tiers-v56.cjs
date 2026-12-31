@@ -90,12 +90,15 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
     if(tier==='legacy')delete r.supportTier;
     e.state.day+=kind==='hidden'?1:7;
     const dice=kind==='hidden'?[0,.55]:[.30];h.weekly(e,()=>dice.shift()??.99);
-    return {stillMarried:e.state.marriages.some(x=>x.id===m.id),state:r.state};
+    // c6c1fcf: an exposure that would end the marriage now waits for a 县城来信 choice; take 立刻离婚.
+    const pending=Boolean(MarriageReconciliation.pending(e,m));
+    if(pending&&!MarriageReconciliation.resolve(e,m.id,'divorce').ok)throw Error('reconciliation divorce failed');
+    return {stillMarried:e.state.marriages.some(x=>x.id===m.id),state:r.state,pending};
    }
    return [sample('public','legacy'),sample('public','extended'),sample('hidden','basic'),sample('hidden','extended')];
   });
-  assert.deepEqual(sample,[{stillMarried:false,state:'pressured'},{stillMarried:true,state:'pressured'},
-   {stillMarried:false,state:'discovered'},{stillMarried:true,state:'discovered'}]);
+  assert.deepEqual(sample,[{stillMarried:false,state:'pressured',pending:false},{stillMarried:true,state:'pressured',pending:false},
+   {stillMarried:false,state:'discovered',pending:true},{stillMarried:true,state:'discovered',pending:false}]);
   console.log('PASS deterministic risk differences, legacy fallback and secret exposure unchanged');
   await p.close();
  } finally {await browser.close();}

@@ -22,7 +22,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       assert.equal(await dialog.locator('.n2-stamps').count(),0);
       await dialog.getByText('任务步骤',{exact:true}).first().click();
       await dialog.locator('[data-n2-neighborhood-request]').first().click();
-      assert.match(await dialog.innerText(),/进度\s+0\//);
+      // M3.128 (0c2271f): accepted request shows 「进行中 · 0 / N 步」 (js/n2Town.js:509).
+      assert.match(await dialog.locator('.m3128-request-progress').innerText(),/进行中\s+0 \/ \d+ 步/);
     }
     if(trigger==='income'){
       await dialog.locator('[data-m3-income-filter=available]').click();

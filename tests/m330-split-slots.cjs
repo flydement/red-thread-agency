@@ -19,7 +19,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   const a=()=>p.locator('#m310Body'),shop=p.locator('#n2StreetPanel'),slot=id=>a().locator('.m310-part[data-m310-part='+id+']');
   const btn=id=>p.locator('[data-n2-street="'+id+'"]');
-  const buy=async id=>{await btn('buy-'+id).click();await btn('clothing-confirm').click();await btn('clothing-new').click();};
+  // M3.114 (e28b268): purchases complete on the buy button, no clothing-confirm dialog.
+  const buy=async id=>{await btn('buy-'+id).click();await btn('clothing-new').click();};
   const gear=()=>p.evaluate(()=>{const id=N2.actor().id,slots=M3Body.slots(id),data=N2.profile(id).bodyCare;return {hips:slots.hips?.id||null,private:slots.pelvis?.id||null,
    body:M3Body.score(id),flirt:M3Body.statBonus(id,'flirt'),oldStock:N2Items.getCount('m321_pelvis_daily',id),base:data.baseScore,cash:N2.balance(id),
    history:M3Body.history(id).map(x=>x.part)};});
@@ -38,7 +39,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await shop.locator('#m321ShopPart').inputValue(),'pelvis');
   assert.equal(await btn('buy-rta_lace_underwear').count(),0);
   await shop.locator('#m322ShopType').selectOption('equipment');
-  assert.equal(await shop.locator('.m314-product').count(),5);
+  assert.equal(await shop.locator('.m314-product').count(),6); // M3.126 (b3baac4) added 临江工坊 · 贴身收纳袋
   await buy('m330_pelvis_loop');await a().getByRole('button',{name:'装备',exact:true}).click();
   assert.match(await a().locator('#m311Worn').innerText(),/柔韧环形情趣配件/);
   assert.equal(await a().locator('[data-m311-equipped=pelvis]').count(),1);

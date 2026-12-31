@@ -39,6 +39,12 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
             if(r===row&&r.privateInvite)rolls.push(divorce?0:.999);
           }
           h.weekly(e,()=>rolls.shift()??.999);
+          // v111 (c6c1fcf): an exposure that would end the marriage first waits for the 县城来信 decision.
+          if(divorce){
+            check(m.exposureChoice?.kind==='outside'&&m.exposureChoice.exposedRowId===row.id,'exposure did not wait for a decision');
+            check(e.state.marriages.some(x=>x.id===m.id),'marriage ended before the decision');
+            check(MarriageReconciliation.resolve(e,m.id,'divorce').ok,'divorce choice failed');
+          }
         };
         let first, trigger, other;
         if(variant==='public-first'){

@@ -10,6 +10,7 @@ try{for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   window.N2={actor:()=>a,lookup:id=>id===a.id?a:b,profile:id=>p[id],people:()=>[a,b],known:()=>true,playable:()=>true,isNearDeath:()=>false,rapport:()=>100,gainRapport:()=>4,save(){}};
   window.GameEngine={state:{day:2,period:0,currentScene:'mahjong',m354VenueInvites:[{from:'a',to:'b',scene:'mahjong',choice:0,day:2,status:'booked'}]}};
   window.CountyChronicle={data:()=>({adults:true})};window.HouseholdRelations={adults:()=>true};window.FamilyLife={related:()=>false};
+  window.GAME_CONFIG={SCENES:{mahjong:{shortName:'麻将馆'}}}; // venue names come from GAME_CONFIG.SCENES since M3.113
   window.RelationshipOrientation={mutual:()=>true};
   window.M3StreetPlay={quote:()=>({energy:6,price:60})};
   window.ui={escapeAttr:s=>String(s).replaceAll("&","&amp;").replaceAll(String.fromCharCode(34),"&quot;"),openModal(s){document.getElementById('modalSheet').innerHTML=s;},renderAll(){},closeModal(){}};

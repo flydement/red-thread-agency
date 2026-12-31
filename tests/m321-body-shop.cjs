@@ -18,7 +18,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   const body=page.locator('#m310Body'),shop=page.locator('#n2StreetPanel');
   const btn=id=>page.locator('[data-n2-street='+id+']');
-  const buy=async id=>{await btn('buy-'+id).click();await btn('clothing-confirm').click();};
+  // M3.114 (e28b268): clothing purchases complete on the buy button, without a confirm dialog.
+  const buy=async id=>{await btn('buy-'+id).click();};
   const read=()=>page.evaluate(id=>({money:N2.balance(id,'personal'),score:M3Body.score(id),bonus:['charm','appeal','flirt'].map(k=>M3Body.statBonus(id,k)),
      gear:Object.keys(M3Body.slots(id)),history:M3Body.history(id).length}),ids[0]);
   const toProfile=async()=>{await btn('back').click();await page.locator('#m310Appearance').waitFor();};
@@ -28,7 +29,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.doesNotMatch(await body.innerText(),/帆布遮阳帽/);
   await select('hands');await body.locator('#m321GoShop').click();
   assert.equal(await shop.locator('#m321ShopPart').inputValue(),'hands');
-  assert.equal(await shop.locator('.m314-product').count(),4);
+  assert.equal(await shop.locator('.m314-product').count(),5); // M3.126 (b3baac4) added 临江工坊 · 琥珀手链
   assert(!await shop.locator('option[value=adult]').count());
   assert(await shop.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   const blocked=await page.evaluate(id=>M3Clothing.buy(id,'m321_adult_4','personal').ok,ids[0]);
@@ -55,7 +56,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.evaluate(()=>{CountyChronicle.setAdults(GameEngine,true);N2Street.openShop(GameUI,'clothing');});
   assert.equal(await btn('back').innerText(),'返回商业街');
   await shop.locator('#m321ShopKind').selectOption('adult');
-  assert.equal(await shop.locator('.m314-product').count(),17);
+  assert.equal(await shop.locator('.m314-product').count(),19); // M3.126 (b3baac4) added two adult thongs
   await shop.locator('#m321ShopPart').selectOption('pelvis');
   await shop.locator('#m322ShopType').selectOption('equipment');
   assert.match(await shop.locator('.m314-product').first().innerText(),/柔韧环形情趣配件/);

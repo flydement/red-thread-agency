@@ -37,7 +37,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.locator('[data-m352-back]').click();assert.equal(await radio.isChecked(),true);
   await invite.locator('#m34InviteClose').click();
   await p.evaluate(()=>{N2.select(GameUI,'');GameUI.manageSubTab='neighbors';GameUI.setTab('manage');});
-  const desk=p.locator('#neighborAffairDesk'),chip=key=>desk.locator('[data-neighbor-filter='+key+']');
+  const desk=p.locator('#neighborAffairDesk'),chip=key=>desk.locator('[data-neighbor-filter='+key+'][aria-pressed]'); // A5.166 (69fd478) KPI strip reuses data-neighbor-filter
   assert.equal(await chip('all').innerText(),'全部 1');
   assert.equal(await chip('ended').innerText(),'已结案 1');
   assert.equal(await desk.locator('[data-neighbor-affair-thread="'+fixture.ended.id+'"]').count(),0);

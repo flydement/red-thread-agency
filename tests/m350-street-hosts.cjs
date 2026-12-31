@@ -54,7 +54,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      await loc('[data-m348-close]').click();
      assert.equal(await loc('#n2GossipVisit [data-m350-host=group]').evaluate(el=>document.activeElement===el),true);
      await loc('[data-m350-host=social]').click();
-     await loc('#m348Choose input[value="'+peer+'"]').check();
+     // One-guest kinds now use a native <select id=m348SingleGuest> instead of checkboxes.
+     const single=loc('#m348SingleGuest');
+     if(await single.count())await single.selectOption(peer);else await loc('#m348Choose input[value="'+peer+'"]').check();
      await loc('#m348Choose [type=submit]').click();
      assert.equal(await loc('#m348Confirm input:checked').count(),0);
      for(const x of await loc('#m348Confirm input').all())await x.check();
@@ -68,7 +70,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await travel('market');await loc('[data-m348-street]').click();
    assert.equal(await loc('[data-m348-close]').innerText(),'关闭');
    await loc('#m348VenueStats > summary').click();
-   assert.match(await loc('#m348VenueStats').innerText(),/普通 1/);
+   assert.match(await loc('#m348VenueStats').innerText(),/普通\s+1 场/); // M3.112 (a382365) <dl> totals, js/m3StreetPlay.js:209-210
    assert.deepEqual(errors,[]);
    console.log('PASS',viewport.width,viewport.height,'host entries, local titles, original venue actions, return, shared tally');
    await p.close();

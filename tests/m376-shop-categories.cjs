@@ -18,9 +18,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    });
    const panel=p.locator('#n2StreetPanel'),btn=id=>panel.locator('[data-n2-street="'+id+'"]');
    await p.locator('#n2CommerceStreet').click();
-   assert.deepEqual(await panel.locator('.m376-catalog-section h3').allTextContents(),['穿搭与形象','医疗与休息','工作与进修']);
-   assert.equal(await panel.locator('.n2-storefront').count(),11);
-   assert.deepEqual(await panel.locator('.n2-storefront canvas').evaluateAll(ns=>ns.map(n=>+n.dataset.storeArt).sort((a,b)=>a-b)),[0,1,2,3,4,5,6,7,8,9,10]);
+   assert.deepEqual(await panel.locator('.m376-catalog-section h3').allTextContents(),['穿搭与形象','医疗与休息','工作、进修与办事','夜色一条街'] /* A5.192 adds the adult night street */);
+   assert.equal(await panel.locator('.n2-storefront').count(),24); // 14 daytime shops (M3.180 a495610) + 10 night-street doors for adults (A5.192)
+   assert.deepEqual(await panel.locator('.n2-storefront canvas').evaluateAll(ns=>ns.map(n=>+n.dataset.storeArt).sort((a,b)=>a-b)),Array.from({length:14},(_,i)=>i)); // one artwork per daytime shop
    await btn('shop').click();
    assert.deepEqual(await panel.locator('.m376-catalog-section h3').allTextContents(),['形象护理','能力提升','试衣与升级服务']);
    await btn('back').click();await btn('beauty').click();
@@ -38,11 +38,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const filtered=await products();
    assert(filtered.includes('rta_jade_shirt'));
    assert.equal(await p.evaluate(ids=>ids.every(id=>M3Clothing.catalog.some(r=>r.id===id&&r.part==='upper')),filtered),true);
-   await btn('buy-rta_jade_shirt').click();
-   await btn('clothing-cancel').click();
    assert.equal(await p.evaluate(()=>N2.balance('m376','personal')),30000);
-   await btn('buy-rta_jade_shirt').click();
-   await btn('clothing-confirm').click();
+   await btn('buy-rta_jade_shirt').click(); // M3.114 (e28b268): bought on the button, no confirm dialog
    assert.equal(await p.evaluate(()=>N2.balance('m376','personal')),30000-seeded.cost);
    assert.equal(await p.evaluate(()=>N2Items.getCount('rta_jade_shirt','m376')),1);
    assert.equal(await panel.locator('[data-product-group=outer]').getAttribute('aria-pressed'),'true');

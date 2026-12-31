@@ -18,7 +18,8 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
     people.forEach((p,i)=>p.name=names[i]);
     const state=window.testMonastic={candidates:people,rows:[],calls:[]};
     const response=(msg)=>({ok:true,msg});
-    window.MonasticLife={
+    window.MonasticLife={birthPeople:()=>[], // familyLife.js reads birthPeople since A5.106
+
      snapshot:()=>state,
      enter:(e,id,opts)=>{
       if(!opts?.confirmed)throw Error('Expected affirmative confirmation');

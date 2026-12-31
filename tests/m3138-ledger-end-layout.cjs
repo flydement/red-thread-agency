@@ -35,9 +35,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await ledger.locator('#pcEndRelationship').click();await p.locator('#pcEndConfirm').click();
   assert.match(await ledger.locator('#pcNotice').innerText(),/已结束/);
   assert.equal(await ledger.locator('[data-pc-thread-row=qa-thread]').count(),0);
-  assert.equal(await ledger.locator('[data-pc-list-mode=all]').innerText(),'全部 0');
-  assert.equal(await ledger.locator('[data-pc-list-mode=ended]').innerText(),'已结束 1');
-  await ledger.locator('[data-pc-list-mode=ended]').click();
+  assert.equal(await ledger.locator('[data-pc-list-mode=all][aria-pressed]').innerText(),'全部 0');
+  assert.equal(await ledger.locator('[data-pc-list-mode=ended][aria-pressed]').innerText(),'已结束 1');
+  await ledger.locator('[data-pc-list-mode=ended][aria-pressed]').click(); // A5.166 KPI strip reuses data-pc-list-mode
   assert.match(await ledger.locator('[data-pc-thread-row=qa-thread]').innerText(),/已结束/);
   assert.equal(await ledger.locator('#pcEndRelationship').count(),0);
   assert.deepEqual(await p.evaluate(()=>[GameEngine.state.privateCompanionThreads[0].intimateCount,

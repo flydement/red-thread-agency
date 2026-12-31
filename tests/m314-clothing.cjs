@@ -22,18 +22,20 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const read=()=>page.evaluate(id=>({money:N2.balance(id,'personal'),score:M3Body.score(id),bag:N2Items.getInventory(id),
    gear:Object.fromEntries(Object.entries(M3Body.slots(id)).map(([part,item])=>[part,item.id]))}),ids[0]);
   await page.locator('#n2CommerceStreet').click();
-  assert.equal(await page.locator('.n2-storefront').count(),10);
+  assert.equal(await page.locator('.n2-storefront').count(),14); // daytime street grew to 14 shops (M3.180 a495610)
   await btn('clothing').click();assert.match(await page.locator('#n2StreetTitle').innerText(),/服装店/);
-  assert.equal(await page.locator('.m314-product img').count(),58);
-  await page.waitForFunction(()=>[...document.querySelectorAll('.m314-product img')].every(img=>img.complete&&img.naturalWidth>0));
-  assert.equal(await page.locator('.m314-product img').evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),58);
+  assert.equal(await page.locator('.m314-product img').count(),78); // M3.126 (b3baac4) illustrated wardrobe grew the catalog
+  // Catalog thumbnails are loading="lazy"; load them all before checking each one decodes.
+  await page.locator('.m314-product img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return i.decode().catch(()=>{});})));
+  assert(await page.locator('.m314-product img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)));
+  assert.equal(await page.locator('.m314-product img').evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),78);
   assert(await page.locator('#n2StreetPanel').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
-  await btn('buy-'+newGear[0]).click();await btn('clothing-cancel').click();
   assert.deepEqual(await read(),{money:2000,score:500,bag:{},gear:{}});
-  for(const item of newGear){await btn('buy-'+item).click();await btn('clothing-confirm').click();}
+  // M3.114 (e28b268): clothing is bought on the button, without a confirm dialog.
+  for(const item of newGear){await btn('buy-'+item).click();}
   const bought=await read();assert.equal(bought.money,1070);assert.equal(bought.score,500);
   await btn('clothing-body').click();
-  assert.equal(await body.locator('.m310-part').count(),11);
+  assert.equal(await body.locator('.m310-part').count(),12); // M3.126 (b3baac4) added 下装
   for(const part of ['neck','upper','waist'])assert.equal(await body.locator('.m310-part[data-m310-part='+part+']').count(),1);
   assert.equal(await body.locator('[data-m314-wear]').count(),0);
   const equip=async(part,name)=>{
@@ -56,7 +58,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   if(process.env.CLOTHING_SHOT&&width===390)await page.screenshot({path:process.env.CLOTHING_SHOT});
   await openShop();
   for(const item of ['rta_silk_stockings','rta_lace_underwear','rta_lace_bra']){
-   await btn('buy-'+item).click();await btn('clothing-confirm').click();
+   await btn('buy-'+item).click(); // M3.114: no confirm dialog
   }
   await btn('clothing-body').click();
   await equip('legs','丝质丝袜');await equip('hips','情趣内裤');await equip('chest','性感文胸');
@@ -76,7 +78,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 
   await page.evaluate(id=>{N2.select(GameUI,id);M3Body.open(GameUI);},ids[1]);
   assert.equal(await body.locator('[data-m314-wear]').count(),0);
-  await openShop();assert.equal(await page.locator('.m314-product').count(),58);
+  await openShop();assert.equal(await page.locator('.m314-product').count(),78);
   assert.deepEqual(errors,[]);await page.close();console.log('PASS',width,height,'48 illustrations, ten slots, layered equip, uncapped persistent stat bonus, separate base, replacement and reload');
  }
  }finally{await browser.close()}

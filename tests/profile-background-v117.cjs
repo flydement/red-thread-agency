@@ -23,7 +23,8 @@ const assert=require('node:assert/strict');
      const tests=[
        ['local',l],['japan',j],['korea',makePeer('韩国',{nationality:'韩国',ethnicityTag:'东亚'})],
        ['white',makePeer('白人',{nationality:'法国',ethnicityTag:'白人'})],['black',makePeer('黑人',{nationality:'加纳',ethnicityTag:'黑人'})],
-       ['southeast',makePeer('东南亚',{nationality:'印度尼西亚',ethnicityTag:'未登记'})]
+       ['southeast',makePeer('东南亚',{nationality:'印度尼西亚',ethnicityTag:'未登记'})],
+       ['india',makePeer('印度',{nationality:'印度',ethnicityTag:'印度人'})]
      ];
      const rb=RelationshipBackground;
      for(const [key,target] of tests){
@@ -37,7 +38,7 @@ const assert=require('node:assert/strict');
    });
    await p.locator('#profileBackground summary').click();
    const pref=p.locator('#profileBackground [data-background-pref]');
-   assert.deepEqual(await pref.locator('option').allTextContents(),['全部','国人','黑人','白人','东南亚人','日本人','韩国人']);
+   assert.deepEqual(await pref.locator('option').allTextContents(),['全部','国人','黑人','白人','东南亚人','日本人','韩国人','印度人']); // M3.89 (28d7540) added 印度人
    await pref.selectOption('japan');await p.locator('#profileBackgroundSave').click();
    assert.match(await p.locator('#profileBackgroundFeedback').innerText(),/日本人/);
    assert.equal(await p.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
@@ -78,7 +79,7 @@ const assert=require('node:assert/strict');
    },ids);
    assert.deepEqual(invite,[false,false,true]);
    assert.deepEqual(errors,[]);
-   console.log('PASS',viewport.width,'selector, six backgrounds, neutral default, gains, invitation, refusal and reload');
+   console.log('PASS',viewport.width,'selector, seven backgrounds, neutral default, gains, invitation, refusal and reload');
    await p.close();
   }
  }finally{await b.close();}

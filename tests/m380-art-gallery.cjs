@@ -28,7 +28,8 @@ const assert=require('node:assert/strict');
    }),f);
    const check=async(personal,energy,art)=>assert.deepEqual(await state(),{public:f.money,personal,energy,art,intimate:0,other:0});
    await p.locator('#n2CommerceStreet').click();
-   assert.equal(await panel.locator('.n2-storefront').count(),11);
+   // Daytime street grew to 14 shops (M3.125 怡红院, M3.180 澡堂子 …); A5.192 adds the night-street doors for adults.
+   assert.equal(await panel.locator('.n2-storefront[data-n2-street]').count(),14);
    assert.match(await button('gallery').innerText(),/艺术馆/);
    const art=await button('gallery').locator('canvas').evaluate(el=>[el.dataset.storeArt,el.getContext('2d').getImageData(64,31,1,1).data[3]]);
    assert.deepEqual(art,['10',255]);
@@ -49,7 +50,8 @@ const assert=require('node:assert/strict');
    await button('back').click();
    assert.equal(await button('gallery').evaluate(el=>el===document.activeElement),true);
    await p.evaluate(()=>N2.openOwnProfile(GameUI));
-   await p.locator('#profilePersonalDetails > summary').click();
+   // Activity statistics moved out of 个人情况 into their own 次数统计 fold (6a3d41d).
+   await p.locator('#profileActivityStats > summary').click();
    assert.equal(await p.locator('[data-profile-activity-group=art] h4').innerText(),'艺术献身 · 公开');
    assert.match(await p.locator('[data-profile-activity-stat=nude-model]').innerText(),/裸体模特[\s\S]*1 次/);
    await p.reload({waitUntil:'domcontentloaded'});await check(12500,20,1);

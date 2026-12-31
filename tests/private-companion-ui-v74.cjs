@@ -36,7 +36,8 @@ const assert=require('node:assert/strict');
    await p.locator('[data-pc-fold=social-topic]>summary').click();
    for(let n=0;n<6;n++)await topic.click();
    assert.equal(await p.locator('[data-pc-fold=social-gift]').evaluate(el=>el.open),false);
-   assert.match(await p.locator('#pcSocialStatus').textContent(),/好感 60\/100 · 普通聊天 6 次 · 礼物 0 次/);
+   // M3.138 (386c566) split the status line into separate chips (好感 / 普通聊天 / 礼物) without the · separators.
+   assert.match((await p.locator('#pcSocialStatus').textContent()).replace(/\s+/g,' '),/好感 60\/100 ?普通聊天 6 次 ?礼物 0 次/);
    assert.equal(await p.locator('#pcStart').isDisabled(),true);
    await p.locator('#pcConfirm').check();
    assert.equal(await p.locator('#pcStart').isEnabled(),true);
@@ -81,9 +82,10 @@ const assert=require('node:assert/strict');
    }
    assert.equal(await p.evaluate(()=>JSON.stringify(GameEngine.state.privateCompanionThreads)),prior);
 
-   await p.locator('[data-pc-list-mode=done]').click();
+   // A5.166 KPI strip reuses data-pc-list-mode; [aria-pressed] selects the filter chips.
+   await p.locator('[data-pc-list-mode=done][aria-pressed]').click();
    assert.equal(await p.locator('[data-pc-thread-row]').count(),0);
-   await p.locator('[data-pc-list-mode=ready]').click();
+   await p.locator('[data-pc-list-mode=ready][aria-pressed]').click();
    assert.equal(await p.locator('[data-pc-thread-row]').count(),1);
    await threadCard.locator('[data-pc-thread]').click();
    const fold=key=>p.locator(`[data-pc-fold=${key}]`);
@@ -115,8 +117,10 @@ const assert=require('node:assert/strict');
    assert.match(await p.locator('#pcHistory').innerText(),/累计 1 次/);
    assert.equal(await p.locator('#pcIntimate').isEnabled(),true);
    assert.equal(await p.locator('#pcIntimate').textContent(),'再次私密沟通');
-   assert.equal(await p.locator('[data-pc-thread-row]').count(),0);
-   await p.locator('[data-pc-list-mode=done]').click();
+   // M3.75 (ef52ebd): repeat private interactions on the same day are allowed with fresh consent and energy,
+   // so the thread stays under 今日可记录 after being recorded once.
+   assert.equal(await p.locator('[data-pc-thread-row]').count(),1);
+   await p.locator('[data-pc-list-mode=done][aria-pressed]').click();
    assert.match(await threadCard.innerText(),/今日已记录/);
    assert.match(await threadCard.locator('.pc-thread-count').innerText(),/累计私密沟通.*1.*次/s);
    assert.equal(await p.locator('#pane-manage').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
@@ -131,8 +135,9 @@ const assert=require('node:assert/strict');
    await p.locator('#pcIntimate').click();
    await decisions.last().click();
    await decisions.first().click();
-   assert.match(await fold('intimate').locator('[role=status]').textContent(),/不重复计数/);
-   assert.match(await p.locator('#pcHistory').innerText(),/累计 1 次/);
+   // M3.75: a same-day repeat with fresh consent from both sides counts again.
+   assert.match(await fold('intimate').locator('[role=status]').textContent(),/记 1 次（累计 2 次）/);
+   assert.match(await p.locator('#pcHistory').innerText(),/累计 2 次/);
    await p.evaluate(()=>{GameEngine.state.day++;GameEngine.saveGame();});
    await p.reload();
    await p.evaluate(f=>GameUI.showPrivateCompanionDesk({actorId:f.other,threadId:GameEngine.state.privateCompanionThreads[0].id}),f);
@@ -141,7 +146,7 @@ const assert=require('node:assert/strict');
    await p.locator('#pcIntimate').click();
    await decisions.first().click();
    await decisions.last().click();
-   assert.match(await p.locator('#pcHistory').innerText(),/累计 2 次/);
+   assert.match(await p.locator('#pcHistory').innerText(),/累计 3 次/);
    assert.equal(await p.evaluate(()=>Object.hasOwn(GameEngine.state.privateCompanionThreads[0],'history')),false);
    const orig=await p.evaluate(f=>{
     const e=GameEngine,s=e.state,m=s.marriages.find(x=>x.id===f.mid);
@@ -182,14 +187,13 @@ const assert=require('node:assert/strict');
     s.dating.push({id:'dates_awkward_fixture',male:m.male,female:other,affection:76,compatibility:75});
     GameEngine.saveGame();GameUI.showPrivateCompanionDesk({actorId:f.actor,threadId:s.privateCompanionThreads[0].id});
    },f);
-   assert.equal(await p.locator('#pcAwkward').isEnabled(),true);
-   await p.locator('#pcAwkward').click();
-   assert.match(await p.locator('#pcNotice').textContent(),/76 降至 38/);
-   assert.equal(await p.locator('#pcAwkward').isDisabled(),true);
+   // M3.143 (a61ed43) removed the one-time 'awkward' penalty: a thread with the current partner is not hidden and costs nothing.
+   assert.equal(await p.locator('#pcAwkward').count(),0);
+   assert.match(await p.locator('#pcActive').innerText(),/现任伴侣.*不算隐瞒/s);
    await p.reload();
-   assert.equal(await p.evaluate(()=>GameEngine.state.dating.find(d=>d.id==='dates_awkward_fixture').affection),38);
+   assert.equal(await p.evaluate(()=>GameEngine.state.dating.find(d=>d.id==='dates_awkward_fixture').affection),76);
    assert.deepEqual(errors,[]);
-   console.log(`PASS ${width}×${height} social threshold, mail, private interaction, separate partner daily, confirmations and one-time awkward penalty`);
+   console.log(`PASS ${width}×${height} social threshold, mail, private interaction, separate partner daily, confirmations and no penalty for the current partner`);
    await p.close();
   }
  }finally{await browser.close();}

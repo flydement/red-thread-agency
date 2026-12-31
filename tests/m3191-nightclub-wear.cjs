@@ -41,7 +41,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.evaluate(()=>{N2.save=window.realSave;});
   await p.locator('#m394Finish').click();
   const [actor,guest,viewer]=await read();
-  assert.deepEqual(actor,guest);
+  // M3.218.8 (c66f20e): only the performer pays health/cleanliness wear; interactors keep full values.
+  assert.deepEqual(guest.overall,[100,100]);assert(Object.values(guest.parts).every(x=>x[0]===100&&x[1]===100));
   assert.deepEqual(actor.overall,[88,52]);assert.deepEqual(viewer.overall,[100,100]);
   assert.deepEqual(actor.parts,{head:[99,88],mouth:[95,88],hands:[100,100],feet:[100,100],chest:[99,88],
    upper:[98,76],hips:[95,100],belly:[97,100],pelvis:[76,16],anus:[99,88]});
@@ -49,7 +50,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.match(await theatre.innerText(),/12 场.*互动 12 次/s);
   const settlement=await p.locator('#m3186Settlement').innerText();
   assert.match(settlement,/健康度/);assert.match(settlement,/整洁度/);
-  assert.match(settlement,/SM记录/);
+  assert.match(settlement,/\nSM\n\+1 次/); // M3.218.3 (983f5ec) dropped the「记录」suffix from per-category rows
   const backroom=await p.evaluate(()=>{
    const e=GameEngine;
    const run=(venue,scene,programs)=>{

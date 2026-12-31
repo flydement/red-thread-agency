@@ -9,7 +9,9 @@ const base=process.env.BASE_URL||'http://127.0.0.1:9357/R4/';
    const ctx=await browser.newContext({viewport,acceptDownloads:true}),p=await ctx.newPage(),errors=[];
    p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));
    await ctx.route('https://fonts.googleapis.com/**',r=>r.abort());
-   await p.goto(new URL('../v348/',base).href,{waitUntil:'domcontentloaded'});
+   // Needs the published M3.48 build next to the game (…/v348/), e.g. `git archive c05d85b` unpacked into v348/ under the served root.
+   const old=await p.goto(new URL('../v348/',base).href,{waitUntil:'domcontentloaded'});
+   if(!old||!old.ok())throw new Error('M3.48 build not served at '+new URL('../v348/',base).href+' (environment precondition)');
    const snapshot=await p.evaluate(key=>{
     const e=GameEngine;e.state.day=67;e.state.money=42381;e.saveGame();return localStorage.getItem(key);
    },"red_thread_agency_m3_save_v1");

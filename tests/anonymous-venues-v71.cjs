@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
     const man=mk('匿名茶客','M'),woman=mk('匿名书友','F'),extra=mk('露台访客','F');
     s.members.push(man,woman,extra);e.saveGame();GameUI.manageSubTab='anonymous';GameUI.setTab('manage');
     const stored=JSON.stringify(Object.entries(localStorage).sort());
-    return {man:man.id,woman:woman.id,extra:extra.id,married:married.id,spouse:married.male.id,stored};
+    return {man:man.id,woman:woman.id,extra:extra.id,married:married.id,spouse:married.male.id,spouseName:married.male.name,stored};
    });
    const select=p.locator('[data-anonymous-person]');
    const choose=async ids=>{for(let i=0;i<ids.length;i++)await select.nth(i).selectOption(ids[i]);};
@@ -38,7 +38,8 @@ const assert=require('node:assert/strict');
    const log=p.locator('#anonymousVenueDialogue');
    const score=p.locator('#anonymousVenueRapport progress');
    assert.equal(await score.getAttribute('value'),'0');
-   assert.equal(await act('friend').isDisabled(),true);
+   // M3.129 (9ee3c68) removed the rapport-100 gate: the friend invitation is available at once.
+   assert.equal(await act('friend').isDisabled(),false);
    await act('place').click();
    const first=await log.locator('li').last().textContent();
    await act('place').click();
@@ -51,7 +52,7 @@ const assert=require('node:assert/strict');
    assert.equal(await score.getAttribute('value'),'100');
    assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),f.stored);
    await act('friend').click();
-   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/接受了朋友邀请/);
+   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/匿名书友已加入双方的朋友台账|匿名茶客已加入双方的朋友台账/);
    assert.equal(await p.evaluate(f=>GameEngine.state.friends.some(x=>[x.male.id,x.female.id].includes(f.man)&&[x.male.id,x.female.id].includes(f.woman)),f),true);
    await p.locator('[data-msub=anonymous]').click();
    await select.nth(3).selectOption('');await select.nth(1).selectOption('');
@@ -60,17 +61,20 @@ const assert=require('node:assert/strict');
    for(const id of ['greeting','place','story','boundaries'])await act(id).click();
    assert.equal(await score.getAttribute('value'),'100');
    await act('friend').click();
-   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/不会改变现有关系/);
+   // M3.129: a friend made with a married person is an ordinary friend record; the marriage is untouched.
+   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/原有关系不变/);
    const pure=await p.evaluate(f=>{
-    const e=GameEngine,s=e.state;const row=s.platonicFriends.find(x=>x.ids.includes(f.man)&&x.ids.includes(f.spouse));
-    return {onlyIds:Object.keys(row),married:s.marriages.some(m=>m.id===f.married),desktop:s.friends.length};
+    const e=GameEngine,s=e.state,row=s.friends.find(x=>[x.male.id,x.female.id].includes(f.man)&&[x.male.id,x.female.id].includes(f.spouse));
+    return {ordinary:Boolean(row),platonic:(s.platonicFriends||[]).length,married:s.marriages.some(m=>m.id===f.married),desktop:s.friends.length};
    },f);
-   assert.deepEqual(pure,{onlyIds:['ids'],married:true,desktop:1});
+   assert.deepEqual(pure,{ordinary:true,platonic:0,married:true,desktop:2});
    assert.equal(await p.locator('#pane-manage').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.locator('[data-msub=friends]').click();
-   assert.match(await p.locator('[data-platonic-friend]').innerText(),/匿名茶客/);
-   const pending=p.locator('.friend-ledger-card[data-platonic-friend]');
+   // v84/M3.129: anonymous friendships are listed as ordinary friend cards, not separate pending (platonic) cards.
+   assert.equal(await p.locator('[data-platonic-friend]').count(),0);
+   const pending=p.locator('.friend-ledger-card').filter({hasText:f.spouseName});
    assert.equal(await pending.count(),1);
+   assert.match(await pending.innerText(),/匿名茶客/);
    for(const card of await p.locator('.friend-ledger-card').all()){
     const sameRow=async (left,right)=>{
       const a=await card.locator(left).boundingBox(),b=await card.locator(right).boundingBox();
@@ -83,19 +87,23 @@ const assert=require('node:assert/strict');
      assert.ok((await button.boundingBox()).height>=44,'aligned buttons remain easy to tap');
    }
 
-   assert.match(await pending.locator('.friend-progression-reasons').innerText(),/双方须先恢复单身.*[\s\S]*≥ 50.*≥ 72/);
+   assert.match(await pending.locator('.friend-progression-reasons').innerText(),/有一方已有正式交往或婚姻[\s\S]*≥ 50.*≥ 72/);
    assert.equal(await pending.locator('[data-friend-to-dating]').isDisabled(),true);
    assert.equal(await pending.locator('[data-friend-to-marry]').isDisabled(),true);
    assert.equal(await pending.locator('[data-friend-chat]').isEnabled(),true);
-   for(const card of [pending,p.locator('.friend-ledger-card:not([data-platonic-friend])').first()]){
+   for(const card of [pending,p.locator('.friend-ledger-card').filter({hasNotText:f.spouseName}).first()]){
     await card.locator('[data-friend-profile]').first().click();
     assert.equal(await p.locator('#modalOverlay').isVisible(),true);
     await p.evaluate(()=>GameUI.closeModal());
    }
 
    const beforeContact=await p.evaluate(()=>JSON.stringify(GameEngine.state.marriages));
+   const familiarity=()=>p.evaluate(f=>GameEngine.state.friends.find(x=>[x.male.id,x.female.id].includes(f.spouse)).familiarity,f);
+   const startFamiliarity=await familiarity();
    await pending.locator('[data-friend-chat]').click();
-   assert.match(await pending.locator('.friend-progression-reasons').innerText(),/当前 (5[89]|6[0-2])/);
+   const chatted=await familiarity();
+   assert.ok(chatted>=startFamiliarity+8&&chatted<=startFamiliarity+14,`chat raises familiarity (${startFamiliarity} → ${chatted})`);
+   assert.match(await pending.locator('.friend-progression-reasons').innerText(),new RegExp('当前 '+chatted));
    assert.equal(await p.evaluate(()=>JSON.stringify(GameEngine.state.marriages)),beforeContact);
    await p.evaluate(()=>{GameEngine.state.money=40;GameUI.renderManage();});
    await pending.locator('[data-ledger-care]').click();
@@ -104,7 +112,7 @@ const assert=require('node:assert/strict');
 
    await p.reload();
    await p.locator('[data-tab=manage]').click();await p.locator('[data-msub=friends]').click();
-   assert.equal(await p.locator('[data-platonic-friend]').count(),1);
+   assert.equal(await p.locator('.friend-ledger-card').filter({hasText:f.spouseName}).count(),1);
    const old=await p.evaluate(()=>{
     const e=GameEngine,s=e.state,make=(name,gender)=>Object.assign(e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),
       {name,gender,age:28,orientation:'hetero',status:'single',needsParentConfirm:false,anonymousFriendPreference:true});
@@ -112,7 +120,7 @@ const assert=require('node:assert/strict');
     const refuser=Object.assign(make('不愿登记','M'),{anonymousFriendPreference:false}), another=make('待联络乙','F');
     s.members.push(a,b,c,d,refuser,another);
     (s.independentChildren ||= []).push(...[c,d].map(person=>({key:'test-kin-'+person.id,person,parents:[{id:k.id,name:k.name}],registered:true})));
-    s.platonicFriends.push({ids:[a.id,b.id],familiarity:66,compatibility:67},{ids:[b.id,a.id]},{ids:[c.id,d.id]},{ids:[refuser.id,another.id]});
+    (s.platonicFriends ||= []).push({ids:[a.id,b.id],familiarity:66,compatibility:67},{ids:[b.id,a.id]},{ids:[c.id,d.id]},{ids:[refuser.id,another.id]});
     e.saveGame();GameUI.renderManage();
     return {ids:[a.id,b.id],kin:[c.id,d.id],refused:[refuser.id,another.id]};
    });

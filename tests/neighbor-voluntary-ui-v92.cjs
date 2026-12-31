@@ -33,6 +33,12 @@ const assert=require('node:assert/strict');
    assert.match(await detail.innerText(),/当事人已自主公开/);
    assert.equal(await reveal.count(),0);
    assert.equal(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   // c6c1fcf / README: exposure that would end a marriage opens a 县城来信 choice; both original spouses choose 立刻离婚.
+   const originals=await p.evaluate(f=>GameEngine.state.marriages.map(m=>m.id).filter(id=>id!==f.remaining).sort(),f);
+   assert.equal(originals.length,2);
+   assert.deepEqual(await p.evaluate(()=>{const e=GameEngine,M=MarriageReconciliation;
+     const pending=M.list(e).map(m=>m.id).sort();return {pending,resolved:pending.map(id=>M.resolve(e,id,'divorce').ok)};}),
+     {pending:originals,resolved:[true,true]});
    assert.deepEqual(await p.evaluate(()=>({state:GameEngine.state.neighborAffairs[0].status,by:GameEngine.state.neighborAffairs[0].selfExposedBy,
      marriages:GameEngine.state.marriages.map(m=>m.id),money:GameEngine.state.money})),{state:'exposed',by:f.y,marriages:[f.remaining],money:f.money});
    await p.reload();

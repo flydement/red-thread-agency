@@ -43,9 +43,13 @@ try{
   await p.locator('[data-m391-pick="club-jp"]').check();
   assert.match(await p.locator('.m390-club-numbers').innerText(),/邀约对象\s*2 位.*预计互动\s*随机/s);
   assert(await p.locator('#m389ClubFinish').isDisabled());
+  // M3.218.8/.10 (c66f20e, 6840398) moved the per-person confirmations into a collapsible fold.
+  const openConfirm=()=>p.locator('#m389ConfirmFold').evaluate(el=>{if(!el.open)el.open=true;});
+  await openConfirm();
   for(const id of ['club-self','club-local','club-jp'])await p.locator('[data-m389-clear="'+id+'"]').check();
   await p.locator('#m390Protection').uncheck();assert.equal(await p.locator('[data-m389-clear]:checked').count(),0);
   await p.evaluate(()=>{window.oldSave391=N2.save;N2.save=()=>false;});
+  await openConfirm();
   for(const id of ['club-self','club-local','club-jp'])await p.locator('[data-m389-clear="'+id+'"]').check();
   await click('m389ClubFinish');assert.match(await p.locator('#m389Club .m390-club-feedback[role=status]').innerText(),/没有写入/);
   assert.deepEqual(await get(),invited);

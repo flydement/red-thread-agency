@@ -9,7 +9,8 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto(url,{waitUntil:'domcontentloaded'});
    await p.locator('[data-tab="manage"]').click();
-   assert.equal(await p.locator('.relationship-tab-count').count(),0);
+   // Later tabs (私密伴侣, 出家) always show their own counts; the third-party tab shows none before any record exists.
+   assert.equal(await p.locator('[data-msub="outside"] .relationship-tab-count').count(),0);
    const f=await p.evaluate(()=>{
      const e=GameEngine,h=HouseholdRelations,c=CountyChronicle;
      e.enterSandbox('fresh');c.setAdults(e,true);c.sandboxStory(e,'family');
@@ -21,9 +22,12 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    });
    assert.equal(await p.locator('[data-msub="outside"] .relationship-tab-count').innerText(),'2');
    await p.locator('[data-msub="outside"]').click();
-   assert.match(await p.locator('#relationshipDesk h2').innerText(),/2 段在册/);
+   // M3.42 (57d9f4e) renamed the heading to 第三者关系台账; the in-register total moved into #officeCount.
+   assert.match(await p.locator('#relationshipDesk h2').first().innerText(),/第三者关系台账/);
+   assert.match(await p.locator('#officeCount').innerText(),/共 2 段在册/);
    assert.match(await p.locator('#officeCount').innerText(),/2 段／共 2 段/);
-   assert.equal(await p.locator('#officeCount').evaluate(e=>e.compareDocumentPosition(document.querySelector('#officeGroup'))&Node.DOCUMENT_POSITION_FOLLOWING)>0,true);
+   // M3.138 (386c566) moved the count banner directly below the search/group/scope filters.
+   assert.equal(await p.locator('#officeCount').evaluate(e=>e.compareDocumentPosition(document.querySelector('#officeScope'))&Node.DOCUMENT_POSITION_PRECEDING)>0,true);
    await p.locator('#officeScope').selectOption('hidden');
    assert.match(await p.locator('#officeCount').innerText(),/1 段／共 2 段/);
    await p.locator('#officeSearch').fill('不存在');

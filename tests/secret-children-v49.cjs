@@ -50,6 +50,9 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
     }
     if(variant==='exposure-divorce'){
       e.state.day+=7;const dice=[0,0];h.weekly(e,()=>dice.shift()??.999);
+      // c6c1fcf / README: an exposure that would end the marriage waits for a 县城来信 choice; take 立刻离婚.
+      check(MarriageReconciliation.pending(e,m),'exposure should have opened a divorce choice');
+      check(MarriageReconciliation.resolve(e,m.id,'divorce').ok,'reconciliation divorce');
       check(!e.state.marriages.some(x=>x.id===f.mid),'exposure should have caused divorce');
     }else{
       if(variant==='retained'){

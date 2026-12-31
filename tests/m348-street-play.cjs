@@ -47,24 +47,30 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const result=await get();
    assert.deepEqual(result.slice(0,2),[1746,all.office]);
    assert.deepEqual(result.slice(2),[{social:1,duo:1,group:1},{social:1,duo:1,group:1},{social:0,duo:0,group:1}]);
-   assert.deepEqual(await page.evaluate(ids=>ids.map(id=>String(M3Experience.count(GameEngine,id))),ids),['2','2','1','1','1']);
+   // A5.117 (cdec4d1): multi-person sessions count partners per person (js/m3Experience.js:154-159):
+   // duo +1 for a and b, group of five +4 each.
+   assert.deepEqual(await page.evaluate(ids=>ids.map(id=>String(M3Experience.count(GameEngine,id))),ids),['5','5','4','4','4']);
    const guards=await page.evaluate(ids=>{
     const [a,b,c]=ids,e=GameEngine;
     const run=(g,assent,scene=e.state.currentScene)=>M3StreetPlay.finish({actor:a,day:e.state.day,scene,kind:'group',guests:g},assent);
-    const before=N2.balance(a,'personal');
-    const dup=run([b,c],[a,b,c]);N2Town.travel('park');
+    // M3.75 (ef52ebd): a repeat private session the same day is allowed with fresh consent (and is charged);
+    // only social activities stay once per day (js/m3StreetPlay.js:145).
+    const start=N2.balance(a,'personal');
+    const dup=run([b,c],[a,b,c]),repeatCharged=start-N2.balance(a,'personal')===158;
+    const before=N2.balance(a,'personal');N2Town.travel('park');
     const stale=run([b,c],[a,b,c],'market');
     const missing=run([b,c],[a,b]);
     N2.lookup(c).privateDailyIntimacyPreference=false;
     const refused=run([b,c],[a,b,c]);
     CountyChronicle.setAdults(e,false);
     const off=run([b,c],[a,b,c]);
-    return [dup.ok,stale.ok,missing.ok,refused.ok,off.ok,before===N2.balance(a,'personal'),N2.actor().id===a];
+    return [dup.ok,repeatCharged,stale.ok,missing.ok,refused.ok,off.ok,before===N2.balance(a,'personal'),N2.actor().id===a];
    },ids);
-   assert.deepEqual(guards,[false,false,false,false,false,true,true]);
+   assert.deepEqual(guards,[true,true,false,false,false,false,true,true]);
    await page.reload({waitUntil:'domcontentloaded'});await page.evaluate(()=>N2.openOwnProfile(GameUI));
    await q('#m348Profile > summary').click();
-   assert.match(await q('#m348Profile').innerText(),/普通 1 · 两人私密 1 · 多人夜场 1/);
+   // Totals render as a <dl> of 「N 场」 per kind (js/m3StreetPlay.js:209-210); the extra group is the allowed repeat above.
+   assert.match(await q('#m348Profile').innerText(),/普通\s+1 场\s+两人私密\s+1 场\s+多人夜场\s+2 场/);
    const history=await page.evaluate(([a,b])=>{
     const s=GameEngine.state;
     s.m333TeaTable={recent:[{day:8,from:a,to:b}]};

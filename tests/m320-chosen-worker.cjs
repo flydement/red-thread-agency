@@ -38,6 +38,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await p.locator('#n2HotelActorAgree').check();assert(await btn('checkin').isDisabled());
    await p.locator('#n2HotelGuestAgree_0').check();await btn('checkin').click();
    assert.equal(await money(),before-60+2000);assert.equal(await energy(),95);
+   // A5 adult desk (9c0e354, js/a5AdultDesk.js:155): hotel check-in and the contest cannot share a day.
+   await p.evaluate(()=>{GameEngine.state.day++;N2.save();});
    await p.evaluate(()=>N2Street.hotel(GameUI));await btn('contest').click();await btn('contestReview').click();
    assert.match(await p.locator('.n2-cost-summary').innerText(),/本次应付[\s\S]*¥250/);
    await p.locator('[data-m38-agree]').check();
