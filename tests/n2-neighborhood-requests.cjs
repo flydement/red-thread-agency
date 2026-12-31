@@ -45,6 +45,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    }
    await book();assert.ok(await claim.isEnabled());
    await p.evaluate(()=>{GameEngine.state.day=9;});
+   // M3.197 (af2fee2): a completed request stays claimable after its cycle ends (late rewards), but only once.
+   assert.equal(await p.evaluate(()=>N2Town.claimRequest().ok),true);
    assert.equal(await p.evaluate(()=>N2Town.claimRequest().ok),false);
    console.log('PASS N2 neighborhood board: 3 contextual requests, anti-retroactivity, deadlines, per-role completion, personal payout/reload',width,height);
    await p.close();

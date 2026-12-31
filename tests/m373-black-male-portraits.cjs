@@ -36,7 +36,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       fits:ids.every(id=>PORTRAIT_FIT[id]?.eye?.length===4),jpeg:pics.every(x=>x?.startsWith('data:image/jpeg')),unique:new Set(pics).size};
    });
    assert.equal(out.ids.length,10);assert.equal(out.opts.length,12);
-   assert.equal(out.white,17);assert.equal(out.whiteFemale,19);assert.equal(out.female,16);
+   // A5.6 (studio portraits) grew the other pools; they must not shrink.
+   assert.ok(out.white>=17&&out.whiteFemale>=19&&out.female>=16,JSON.stringify([out.white,out.whiteFemale,out.female]));
    assert.equal(out.oldLook,'m_intl_black_chris');
    assert(out.spawned>=5,JSON.stringify(out));assert(out.ids.every(id=>out.makeover.includes(id)));
    assert(out.fits&&out.jpeg);assert.equal(out.unique,10);assert(fetched.includes(200));
