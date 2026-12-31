@@ -62,7 +62,8 @@ const {chromium}=require('playwright');
    assert.equal(await p.locator('.anonymous-desk').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await tab('outside');
    await p.locator('#m342AutoMatchTools>summary').click();
-   await p.locator('#officeAutoFamily').selectOption('0:male');
+   // M3.78 (14c0c6e): options are indexed invitations labelled 「邀请方 · 配偶 …」; pick the first marriage's husband.
+   await p.locator('#officeAutoFamily').selectOption({label:await p.evaluate(()=>{const m=GameEngine.state.marriages[0];return m.male.name+' · 配偶 '+m.female.name;})});
    await p.locator('#officeAutoMatch').click();
    const candidate=await p.locator('#secretCandidate').inputValue();
    assert.ok(candidate&&![data.refused,data.minor,data.kin].includes(candidate));

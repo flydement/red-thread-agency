@@ -47,11 +47,13 @@ const assert=require('node:assert/strict');
       await openLife('inbox');
       await l('[data-n2-life-act="accept"]').click();
       await l('[data-n2-life-tab="calendar"]').click();
+      await (async()=>{await p.evaluate(()=>{const r=GameEngine.state.n2Outings.at(-1);GameEngine.state.currentScene=N2Moments.scripts[r.place].scene;});await l('[data-n2-life-tab="calendar"]').click();})(); // M3.195 (163544b): sign-in is only possible on site
       await l('[data-n2-life-act="attend"]').click();
       assert.equal(await p.evaluate(rid=>N2Moments.choose(rid,0).ok,rid),false);
       assert.deepEqual(await snap(),[20000,8888]);
       await switchTo(a);
       await l('[data-n2-calendar]').click();
+      await (async()=>{await p.evaluate(()=>{const r=GameEngine.state.n2Outings.at(-1);GameEngine.state.currentScene=N2Moments.scripts[r.place].scene;});await l('[data-n2-life-tab="calendar"]').click();})(); // M3.195 (163544b): sign-in is only possible on site
       await l('[data-n2-life-act="attend"]').click();
       await l('[data-n2-moment]').click();await fits();
       assert.deepEqual(await snap(),[19905,8888]);

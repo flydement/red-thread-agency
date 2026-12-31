@@ -20,8 +20,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await page.locator('#n2CommerceStreet').click();
    await act('careers').click();
    await panel.locator('#n2CareerQuery').fill('裸模');
-   await panel.locator('#n2CareerJob').selectOption('裸模');
-   await act('apply').click();await act('confirm').click();
+   // M3.127 (a555521) replaced the career <select> + confirm step with a searchable button list applied in one step.
+   await panel.locator('[data-m3127-job="裸模"]').click();
+   await act('apply').click();
+   await page.waitForFunction(()=>N2.actor().job==='裸模');
    assert.equal(await page.evaluate(()=>N2.actor().job),'裸模');
    assert.deepEqual(await stats(),[9880,100,0,15000]);
    await act('back').click();await act('gallery').click();
@@ -32,13 +34,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await act('figure-model').click();await act('art-confirm').click();
    assert.deepEqual(await stats(),[14880,47,1,15000]);
    const img=page.locator('#m381Commission img');
-   await act('buy-full-portrait').click();await img.waitFor();
-   assert.equal(await act('art-download').isVisible(),false);
    assert.equal(await wallet(),14880);
-   await act('art-view-close').click();assert.equal(await wallet(),14880);
-   await act('buy-full-portrait').click();await img.waitFor();await act('art-buy-confirm').click();
+   // M3.114 (e28b268) removed the separate 确认付款 step: the commission is charged once, right after the work renders.
+   await act('buy-full-portrait').click();await img.waitFor();
+   await act('art-download').waitFor({state:'visible'});
    assert.equal(await wallet(),14380);
-   assert.equal(await act('art-buy-confirm').isVisible(),false);
+   assert.equal(await act('art-buy-confirm').count(),0);
    const saved=await Promise.all([page.waitForEvent('download'),act('art-download').click()]).then(v=>v[0]);
    assert.match(saved.suggestedFilename(),/头像\.jpg$/);
    const data=fs.readFileSync(await saved.path());assert.equal(data.toString('hex',0,3),'ffd8ff');
@@ -50,7 +51,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await act('art-view-close').click();await act('buy-figure-oil').click();await img.waitFor();
    assert.match(await img.getAttribute('alt'),/维纳斯的诞生.*卡巴内尔/);
    assert.deepEqual(await img.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[1200,711]);
-   await act('art-buy-confirm').click();
+   await act('art-download').waitFor({state:'visible'});
    assert.deepEqual(await stats(),[12380,47,1,15000]);
    const oil=await Promise.all([page.waitForEvent('download'),act('art-download').click()]).then(v=>v[0]);
    assert.match(oil.suggestedFilename(),/1875\.jpg$/);
@@ -63,7 +64,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await wallet(),12380);
    assert.equal(await page.locator('#m381Commission').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
    assert.deepEqual(errors,[]);
-   console.log('PASS',width,height,'profession, stamina/pay, original JPG exports, no charge on cancel, persistence');
+   console.log('PASS',width,height,'profession, stamina/pay, original JPG exports, single charge, persistence');
    await page.close();
   }
  }finally{await b.close();}

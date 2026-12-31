@@ -55,7 +55,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await go(ids.a,12);await open();assert(await act('send','checkin').isEnabled());await act('send','checkin').click();
   await go(ids.b,12);await open();await act('accept').click();
   assert.deepEqual(await stats(),{...baseline,a:56,b:52,count:baseline.count+1,satisfaction:75,follow:11});
-  await go(ids.a,13);assert.equal((await send('keepsake')).ok,true);
+  // M3.115 (6d5eba3): intimacy adds body wear (bodyWear115), so the accepted evening left the sender at 898.
+  assert.equal(await p.evaluate(id=>M3Body.score(id),ids.a),898);
+  await go(ids.a,13);assert.match((await send('keepsake')).msg,/需达到 900/);
+  await setBody(ids.a,902);assert.equal((await send('keepsake')).ok,true);
   await go(ids.b,13);assert.equal((await run('accept')).ok,true);
   await p.reload({waitUntil:'domcontentloaded'});await open();
   await pane.locator('#m331Memories summary').click();assert.match(await pane.locator('#m331Memories').innerText(),/第 13 天/);

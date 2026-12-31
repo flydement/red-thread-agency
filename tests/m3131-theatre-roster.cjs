@@ -18,7 +18,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   const audience=p.locator('[name=audience]:checked'),interact=p.locator('[name=interact]:checked'),confirm=p.locator('[name=confirm]:checked');
   const existing=p.locator('[name=audience][value=guest0]');await existing.check();
-  await p.locator('#m396GuestName').fill('无此姓名');
+  await p.locator('#m396GuestName').fill('无此姓名');await p.waitForTimeout(300); // the name search is debounced (120 ms)
   await p.getByRole('button',{name:'随机补满 12 人'}).click();
   assert.equal(await audience.count(),12);
   assert.ok(await existing.isChecked());
@@ -26,14 +26,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await interact.count(),0);
   assert.equal(await confirm.count(),0);
   assert.equal(await p.locator('#m394RandomAudience').isDisabled(),true);
-  assert.equal(await p.locator('#m396InteractionList label:visible').count(),5);
+  // A5.34 (6248430): pickers show six people per page, so the eleven who can interact (guest0 declines) fill pages of 6 and 5.
+  assert.equal(await p.locator('#m396InteractionList label:visible').count(),6);
   const first=p.locator('#m396InteractionList label:visible input').first();
   const firstId=await first.inputValue();await first.check();
   await p.locator('#m394InteractionNext').click();
   assert.equal(await p.locator('#m396InteractionList label:visible').count(),5);
   await p.locator('#m396InteractionList label:visible input').first().check();
-  await p.locator('#m394InteractionNext').click();
-  assert.equal(await p.locator('#m396InteractionList label:visible').count(),1);
+  assert.equal(await p.locator('#m394InteractionNext').isDisabled(),true);
   assert.equal(await interact.count(),2);
   await p.locator('#m394InteractionPrev').click();
   assert.ok(await p.locator('[name=interact][value="'+firstId+'"]').isChecked());

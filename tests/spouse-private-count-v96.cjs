@@ -33,21 +33,24 @@ const assert=require('node:assert/strict');
    assert.deepEqual(await read(),[0,0,0,0]);
    await confirm(seed.a);assert.deepEqual(await read(),[0,0,0,0]);
    await confirm(seed.b);assert.deepEqual(await read(),[1,1,1,0]);
-   assert.match(await section.innerText(),/今日.*记录 1 次恩爱/);
-   assert.equal(await section.locator('[data-profile-daily-person]').count(),0);
+   // M3.75 (ef52ebd): repeats the same day are allowed with fresh consent, so the confirm buttons stay.
+   assert.match(await section.innerText(),/今日已从这里完成 1 次亲密互动/);
+   assert.equal(await section.locator('[data-profile-daily-person]').count(),2);
    assert.equal(await p.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.locator('#btnCloseProfile').click();
    await p.reload({waitUntil:'domcontentloaded'});
    assert.deepEqual(await read(),[1,1,1,0]);
    await p.evaluate(({mid,a,b})=>{
     const e=GameEngine;
-    assertBrowser(PrivatePartnerDaily.decide(e,a,b,true).ok===false,'duplicate completion rejected');
+    // M3.75 (ef52ebd): one more consent the same day is accepted but only counts once both sides confirm again.
+    PrivatePartnerDaily.decide(e,a,b,true);
     e.settleNewDay();GameUI.renderAll();GameUI.setTab('marriages');
     function assertBrowser(v,msg){if(!v)throw Error(msg);}
    },seed);
+   assert.deepEqual(await read(),[1,1,1,0],'one-sided consent does not count');
    await start();await confirm(seed.b);await confirm(seed.a);
    assert.deepEqual(await read(),[2,2,2,0]);
-   await p.locator('#profilePersonalDetails summary').click();
+   await p.locator('#profileActivityStats > summary').click(); // counts moved to 次数统计 (6a3d41d)
    assert.match(await p.locator('[data-profile-activity-stat=spouse-intimacy]').innerText(),/2 次/);
    assert.deepEqual(errors,[]);
    await p.close();

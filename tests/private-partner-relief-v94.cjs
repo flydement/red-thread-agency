@@ -1,6 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');
 global.window={CountyChronicle:{data:()=>({adults:true})},FamilyLife:{related:e=>e.kin===true}};
+// M3.143 (a61ed43): PrivatePartnerDaily resolves the current partner through RelationshipDisclosure.currentPair.
+require('../js/relationshipDisclosure.js');
 require('../js/privateHistory.js');
 require('../js/spouseIntimacy.js');
 require('../js/privatePartnerDaily.js');

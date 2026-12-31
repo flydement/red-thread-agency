@@ -6,6 +6,8 @@ try{
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<900,isMobile:width<500,reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**',r=>r.abort());
+  // Three catalog works load from the Met's image API; serve a local stand-in so the test does not need the network.
+  await page.route('https://collectionapi.metmuseum.org/**',r=>r.fulfill({path:'assets/gallery/cabanel-birth-of-venus-1875.jpg',contentType:'image/jpeg'}));
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:9471/M3/',{waitUntil:'domcontentloaded'});
   const id=await page.evaluate(()=>{
     const e=GameEngine;e.enterSandbox('fresh');
@@ -70,14 +72,17 @@ try{
   assert.equal(next.wallet,600);
   assert.notDeepEqual([...next.visits].sort(),[...tour.visits].sort());
   assert.equal(await stage().locator('.m387-exhibit-piece').count(),10);
-  assert(await stage().locator('.m387-exhibit-piece a').count()>=4);
+  // M3.114 (e28b268) limits halls to adult-female subjects; the mix always includes the one modern photo (source + license links).
+  assert(await stage().locator('.m387-exhibit-piece a').count()>=2);
   await btn('back').click();
   await btn('exhibit-buy').click();await page.locator('input[name=m391Hall][value=photo]').check();await btn('exhibit-confirm').click();
   assert.match(await page.locator('#n2StreetTitle').innerText(),/人体摄影厅/);
   assert.equal((await current()).wallet,100);
-  assert.equal(await stage().locator('.m387-exhibit-piece').count(),10);
+  const photoCount=await page.evaluate(()=>M387ArtExhibit.countFor('photo'));
+  assert(photoCount>=1&&photoCount<=10);
+  assert.equal(await stage().locator('.m387-exhibit-piece').count(),photoCount);
   assert((await stage().locator('.m387-exhibit-tag').allTextContents()).every(x=>x==='人体摄影'));
-  assert(await stage().locator('a').count()>=14);
+  assert(await stage().locator('a').count()>=2);
   await btn('back').click();await btn('exhibit-resume').click();
   assert.match(await page.locator('#n2StreetTitle').innerText(),/人体摄影厅/);
   await btn('back').click();

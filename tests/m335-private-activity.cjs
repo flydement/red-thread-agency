@@ -29,7 +29,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(await read(a),{partner:b,total:7,together:1,disclosed:0,unshared:2,unclassified:4,protectedCount:6,unprotected:1,outsideUnprotected:1,disclosedUnprotected:0,unsharedUnprotected:1});
   assert.deepEqual(await p.evaluate(id=>[Number(M3Experience.count(GameEngine,id)),Number(M3Experience.indexFor(GameEngine,id))],a),[205,255]);
   const rep=await ownReport();
-  assert.match(await rep.locator('.m386-total').innerText(),/7 人次/);
+  // M3.108 (aefdae5): the .m386-total header became the 「累计互动次数」 metric (js/m3Experience.js:280).
+  assert.match(await rep.locator('[data-experience-metric=total] dd').innerText(),/^7\s*次/);
   for(const [k,v] of Object.entries({protected:6,unprotected:1,disclosed:0,unshared:2,shared:1}))
     assert.match(await rep.locator('[data-experience-metric='+k+'] dd').innerText(),new RegExp(v+' 次'));
   await rep.getByText('统计说明',{exact:true}).click();
@@ -37,7 +38,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert(await rep.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   assert.equal(await p.evaluate(id=>N2Conversation.offer(id,'experience',{confirmed:true}).ok,c),false);
   assert.equal(await p.evaluate(id=>N2Conversation.request(id,'experience').ok,b),false);
-  await p.locator('#m335DiscloseExperience').click();await p.locator('#n2ConfessionConfirm').check();
+  await p.locator('#m335DiscloseExperience').click();
+  // M3.120 (7d0fdd7): one confirmation checkbox per offer card instead of a shared #n2ConfessionConfirm.
+  await p.locator('[data-m3120-offer=experience] [data-m3120-confirm]').check();
   await p.locator('[data-n2-confess=experience]').click();
   assert.match(await p.locator('#n2ConversationFeedback').innerText(),/同意听取前/);
   assert.equal(await p.evaluate(b=>N2Conversation.offer(b,'experience',{confirmed:true}).ok,b),false);

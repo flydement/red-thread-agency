@@ -24,7 +24,7 @@ const {chromium}=require('playwright');
    await p.locator('#btnProfileDiscloseJump').click();
    assert.equal(await fold.evaluate(el=>el.open),true);
    assert.match(await fold.innerText(),/不要求已怀孕或有子女/);
-   await fold.locator('#profileDisclosureCase').selectOption({label:'未公开的第三者关系 · 未公开测试人物 · 记录 2'});
+   await fold.locator('#profileDisclosureCase').selectOption({label:'第三者关系（互动 0 次） · 未公开测试人物 · 记录 2'}); // label shows the interaction count since M3.85 (4b2d53e)
    await fold.locator('[data-profile-disclose=plain]').click();
    assert.match(await fold.locator('#profileDisclosureFeedback').innerText(),/已私下告知.*毫不介意/);
    assert.equal(await fold.locator('#profileDisclosureCase option').count(),1);

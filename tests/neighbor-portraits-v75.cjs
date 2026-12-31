@@ -47,6 +47,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
    assert.match(await detail.innerText(),/友邻往来/);
    assert.match(await detail.innerText(),/好感度/);
    assert.match(await detail.innerText(),/最近记录/);
+   // M3.137 moved the recent history into a collapsed #neighborHistoryFold.
+   await detail.locator('#neighborHistoryFold > summary').click();
    const hasTimeline=await page.evaluate(()=>Boolean(NeighborAffairs.snapshot(GameEngine).threads[0]?.history?.length));
    if(hasTimeline)assert.match(await detail.locator('#neighborRelationshipHistory li').first().innerText(),/邻里闲聊/);
    else assert.match(await detail.innerText(),/邻里闲聊/);

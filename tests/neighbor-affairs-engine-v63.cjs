@@ -59,13 +59,16 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8777';
    s.day+=7;
    const found=n.weekly(e,()=>0);
    const dup=n.weekly(e,()=>0);
+   // c6c1fcf / README「曝光后若将导致离婚，县城来信提供立刻离婚…」: the betrayed spouse now decides via a county letter.
+   const pendingSecond=Boolean(MarriageReconciliation.pending(e,s.marriages.find(m=>m.id===f.second)));
+   const resolved=MarriageReconciliation.resolve(e,f.second,'divorce').ok;
    const a=e.findCharacterTarget(f.a).char,b=e.findCharacterTarget(f.b).char;
    const history=[a,b].map(x=>HouseholdRelations.secretHistory(x).filter(x=>x.id===f.id).map(x=>[x.label,x.kind,x.otherName]));
-   return {found,dup,status:n.snapshot(e).threads.find(x=>x.id===f.id).status,
+   return {found,dup,pendingSecond,resolved,status:n.snapshot(e).threads.find(x=>x.id===f.id).status,
     first:s.marriages.some(m=>m.id===f.first),second:s.marriages.some(m=>m.id===f.second),
     new:s.marriages.some(m=>m.id===f.newMid),history};
   },f);
-  assert.deepEqual(report,{found:1,dup:0,status:'exposed',first:false,second:false,new:true,
+  assert.deepEqual(report,{found:1,dup:0,pendingSecond:true,resolved:true,status:'exposed',first:false,second:false,new:true,
    history:[[['背叛者','unfaithful','白女士']],[['背叛者','unfaithful','安先生']]]});
   await p.reload();
   await p.locator('[data-tab="dossiers"]').click();

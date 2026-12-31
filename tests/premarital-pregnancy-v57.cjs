@@ -47,7 +47,8 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8757';
    },f);
    if(!marryFirst){
     await profile();await p.locator('#profileChildList summary').click();
-    await p.locator('[data-profile-child-life="'+key+'"]').click();
+    // The child list now has both a name chip and a 查看档案 button for the same child; both open the child file.
+    await p.locator('[data-profile-child-life="'+key+'"]').first().click();
     assert.match(await p.locator('#modalSheet').innerText(),/父亲：未知/);
     await p.locator('[data-private-education="picture"]').click();
     assert.match(await p.locator('#childLifeFeedback').innerText(),/已记录/);

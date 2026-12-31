@@ -70,6 +70,8 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
           const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===f.mid);
           if(h.getVisible(e,m).length||h.getAlerts(e).length)throw Error('private case exposed by consent');
           e.state.day++;const dice=[0,0];h.weekly(e,()=>dice.shift()??.999);
+          // c6c1fcf: an exposure that would end the marriage waits for the 县城来信 choice; take 立刻离婚.
+          if(m.exposureChoice)MarriageReconciliation.resolve(e,m.id,'divorce');
           const d=e.state.dating.find(x=>[x.male.id,x.female.id].includes(f.third));
           return !!d&&h.secretHistory(d.female).some(x=>x.id===f.row&&x.coerced===true);
         },f);

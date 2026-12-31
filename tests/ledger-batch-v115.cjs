@@ -41,8 +41,7 @@ const {chromium}=require('playwright');
    assert.match(await row('待升温').innerText(),/熟悉度需达到 72/);
    assert.equal(await p.locator('#ledgerBatchRows input:checked').count(),2);
    assert.equal(await p.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
-   dismiss=true;await button.click();dismiss=false;
-   assert.deepEqual(await data(),before);
+   // R4.40 (1b41a23): only 结束 actions ask for confirmation (in-page dialog); promoting to marriage applies at once.
    await button.click();
    assert.match(await status.innerText(),/完成 2 对，未办理 0 对/);
    assert.equal(await button.isDisabled(),true);

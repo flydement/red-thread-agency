@@ -30,6 +30,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await page.locator('#m394Watch').click();
    await page.locator('#m394Lead').selectOption('performer');
    assert.deepEqual(await page.locator('#m394WatchPrograms input').evaluateAll(inputs=>inputs.map(i=>i.value)),[...programs,...extra]);
+   // R4.36 (07b29fd) pre-checks the programs last used at this venue; start each round from a clean selection.
+   if(await page.locator('#m394ProgramsClear').count())await page.locator('#m394ProgramsClear').click();
    for(const key of period===1?[extra[5]]:programs)await page.locator('input[name=program][value="'+key+'"]').check();
    assert(await page.locator('#m394Finish').isDisabled());
    if(period===0){
@@ -73,6 +75,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await controls.locator('summary').click();
   assert.equal(await controls.locator('[value=anal_dog_prop]').count(),0);
   await controls.locator('[value=anal]').check();
+  await page.locator('#m389ConfirmFold').evaluate(el=>{el.open=true;}); // M3.218.8 fold
   for(const box of await page.locator('#m389Club [data-m389-clear]').all())await box.check();
   await page.locator('#m389ClubFinish').click();
   assert.match(await page.locator('#m389Club').innerText(),/肛交.*\+1/s);

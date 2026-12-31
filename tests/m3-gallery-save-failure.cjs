@@ -51,7 +51,9 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8891/M3/';
       };
      }
     },failure);
-    await btn('buy-full-portrait').click();await btn('art-buy-confirm').click();
+    // M3.114 (e28b268): no separate 确认付款 button; payment is attempted as soon as the work renders.
+    await btn('buy-full-portrait').click();
+    await page.locator('#m381CommissionStatus',{hasText:/存档未写入|已付款|无法生成/}).waitFor();
     assert.match(await page.locator('#m381CommissionStatus').innerText(),/存档未写入，未扣款/);
     assert.equal(await btn('art-download').isVisible(),false);
     assert.equal(await page.locator('#m381Commission img').isVisible(),true,'free preview stays visible');
@@ -67,8 +69,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8891/M3/';
     if(failure==='storage'){
      await page.evaluate(()=>{Storage.prototype.setItem=window.originalSet;});
      await btn('art-confirm').click();
-     await btn('buy-full-portrait').click();await btn('art-buy-confirm').click();
-     assert.equal(await btn('art-download').isVisible(),true);
+     await btn('buy-full-portrait').click();
+     await btn('art-download').waitFor({state:'visible'});
      const after=await stats(page);
      assert.deepEqual(after.slice(0,5),[13500,60,null,3,58]);
      assert.deepEqual(Object.keys(after[5]).sort(),['figure-oil','full-portrait']);

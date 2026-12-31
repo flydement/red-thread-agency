@@ -36,9 +36,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       assert.deepEqual(await amounts(),[before[0]+120,before[1]]);
       assert.equal(await p.evaluate(()=>M3LifePlan.claim().ok),false);
       await p.reload({waitUntil:'domcontentloaded'});await button.click();
-      assert.equal(await p.locator('#m3LifePlan .m341-cards').isVisible(),false);
-      await p.getByText('查看三条路线',{exact:true}).click();
-      assert.match(await p.locator('#m3LifePlan').innerText(),/立足临江 · 1\/3/);
+      // M3.109 (2b4b9d4): routes are cards inside a collapsed 查看路线 fold while the next period is locked.
+      assert.equal(await p.locator('#m3LifePlan .m3109-plan-cards').isVisible(),false);
+      await p.locator('#m3LifePlan .m3109-plan-fold > summary',{hasText:'查看路线'}).click();
+      const careerCard=p.locator('#m3LifePlan .m3109-plan-card').filter({has:p.locator('h3',{hasText:'立足临江'})});
+      assert.equal(await careerCard.locator('.m3109-plan-card-head span').innerText(),'1/3');
       await p.evaluate(({a,c})=>{
         N2.select(GameUI,c); if(M3LifePlan.view().tiers.career!==0)throw Error('Shared progress');
         N2.select(GameUI,a);GameEngine.state.day=8;N2.save();GameUI.renderAll();
@@ -61,6 +63,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
         const out=N2Life.send(t,'park',GameEngine.state.day);
         if(!out.ok)throw Error(out.msg);
         const r=GameEngine.state.n2Outings.at(-1);
+        // M3.195 (163544b): attendance is only recorded on site, so stand at the outing's scene first.
+        GameEngine.state.currentScene=N2Moments.scripts[r.place].scene;
         N2.select(GameUI,t);
         for(const kind of ['accept','attend']){const decision=N2Life.decide(r.id,kind);if(!decision.ok)throw Error(decision.msg);}
         N2.select(GameUI,a);return r.id;

@@ -43,7 +43,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await p.locator('#m394Finish').click();
    const [actor,guest,viewer]=await read();
    assert.equal(guest.balance,50000-[30,42,36,55,68,48,26,76,135,158,92,218].reduce((a,b)=>a+b));assert.equal(viewer.balance,50000);
-   assert.deepEqual(actor.overall,[88,52]);assert.deepEqual(actor.parts,guest.parts);
+   assert.deepEqual(actor.overall,[88,52]);
+   // M3.218.8 (c66f20e): only the performer pays wear; the paying interactor keeps full health.
+   assert.deepEqual(guest.overall,[100,100]);assert(Object.values(guest.parts).every(x=>x[0]===100&&x[1]===100));
    assert.deepEqual(actor.parts.pelvis,[69,0]);assert.deepEqual(actor.parts.anus,[93,40]);
    assert.deepEqual(actor.parts.chest,[99,80]);assert.deepEqual(actor.parts.upper,[100,100]);
    assert(Object.values(viewer.parts).every(x=>x[0]===100&&x[1]===100));

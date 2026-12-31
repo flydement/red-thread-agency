@@ -1,7 +1,8 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=process.env.BASE_URL||'http://127.0.0.1:8769';
-const formal='red_thread_agency_save_v1',practice='red_thread_agency_practice_v1';
+// A5 is a standalone release with its own save keys (a3204a3, js/engine.js SAVE_KEY / PRACTICE_SAVE_KEY).
+const formal='red_thread_agency_a5_save_v1',practice='red_thread_agency_a5_practice_v1';
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
  try{

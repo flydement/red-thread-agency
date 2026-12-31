@@ -31,17 +31,18 @@ const fs=require('node:fs');
    await el('#n2ActorButton').click();await el('#n2ActorSelect').selectOption(ids.a);await el('#n2ActorConfirm').click();
    await el('#n2PersonalSettings').click();
    await el('[data-background-pref]').selectOption(ids.id);await el('#n2SaveSettings').click();
+   if(await el('#n2CloseSettings').isVisible())await el('#n2CloseSettings').click(); // settings now stay open after saving
    await el('#pane-matchboard [data-n2-tab=dossiers]').click();
-   const contact=id=>el('#pane-dossiers [data-n2-person="'+id+'"]');
+   const contact=id=>el('#pane-dossiers .n2-person-main[data-n2-person="'+id+'"]'); // cards also carry a 认识 shortcut with the same attribute
    await contact(ids.j).click();
    assert.equal(await el('[data-background-pref]').count(),0);
    await el('[data-n2-relative=talk]').click();
-   assert.match(await el('#n2RelativeFeedback').innerText(),/额外 \+3/);
-   assert.equal(await p.evaluate(id=>N2.rapport(id),ids.j),12);
+   // Both contacts get the same-district first-chat bonus (额外熟悉度 +3); the background preference adds 3 more for the Japanese neighbour.
+   assert.equal(await p.evaluate(id=>N2.rapport(id),ids.j),15); // first chat in the same district is +12 now, plus the +3 background bonus
    await el('#n2RelativeClose').click();await contact(ids.k).click();
    await el('[data-n2-relative=talk]').click();
-   assert.doesNotMatch(await el('#n2RelativeFeedback').innerText(),/额外/);
-   assert.equal(await p.evaluate(id=>N2.rapport(id),ids.k),9);
+   // (no preference bonus for the Korean neighbour)
+   assert.equal(await p.evaluate(id=>N2.rapport(id),ids.k),12);
    const invites=await p.evaluate(()=>{
     const e=GameEngine,a=N2.actor(),random=Math.random,original=e.registerMember;
     const make=(id,nationality,refusal=false)=>({id,name:id,nationality,gender:'F',age:30,willingness:60,n2InvitePreference:refusal?false:undefined});
@@ -67,7 +68,7 @@ const fs=require('node:fs');
     await p.addScriptTag({content:fs.readFileSync(process.env.BACKGROUND_SOURCE,'utf8')});
    if(await p.evaluate(()=>Boolean(window.RelationshipBackground)))
     assert.equal(await p.evaluate(()=>RelationshipBackground.get(N2.actor())),ids.id);
-   assert.equal(await p.evaluate(id=>N2.rapport(id),ids.j),12);
+   assert.equal(await p.evaluate(id=>N2.rapport(id),ids.j),15);
    console.log('PASS N2 own preference, no target editing, matched/unmatched rapport, reload',width,height);
    await p.close();
   }

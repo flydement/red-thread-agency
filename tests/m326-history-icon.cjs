@@ -32,12 +32,13 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
      const b=i.parentElement.getBoundingClientRect(),r=i.getBoundingClientRect(),s=getComputedStyle(i);
      return {box:[b.width,b.height],natural:i.naturalWidth/i.naturalHeight,fit:s.objectFit,
        inside:r.top>=b.top&&r.left>=b.left&&r.right<=b.right+.1&&r.bottom<=b.bottom+.1,
-       original:decodeURIComponent(i.src).includes('viewBox="116 212 68 129"')};
+       file:decodeURIComponent(i.src).split('/').pop()};
    }));
    assert.equal(boxes.length,3);
    assert(boxes.every(x=>x.inside&&x.fit==='contain'&&Math.abs(x.box[0]-x.box[1])<1));
-   assert(boxes.slice(0,2).every(x=>x.original&&x.natural<.65));
-   assert(boxes[2].natural>1);
+   // M3.65 (bfbcbab) replaced the cropped SVG item art with catalog photos (js/m3Clothing.js:263-273).
+   // Each row, including the legacy name-only record, shows its item's current catalog image, not the saved thumbnail.
+   assert.deepEqual(boxes.map(x=>x.file),['plum-stockings.webp','mauve-stockings.webp','cream-sneakers.webp']);
  };
  await verify();
  if(process.env.HISTORY_SHOT&&width===390)await p.locator('.m310-history').screenshot({path:process.env.HISTORY_SHOT});

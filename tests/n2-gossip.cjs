@@ -26,7 +26,7 @@ const assert=require('node:assert/strict');
   });
   const el=s=>p.locator(s);
   assert.match(await el('#n2GossipVisit').innerText(),/卖鱼陈大姐/);
-  assert.deepEqual(await el('#n2GossipTarget option').allTextContents(),['乙街坊']);
+  assert.deepEqual(await el('#n2GossipTarget option').allTextContents(),['乙街坊（女 · 32 岁） · 单身']); // M3.101 person picker labels show gender, age and status
   await el('#n2GossipAsk').click();
   assert.match(await el('.n2-gossip-clue').innerText(),/未经证实/);
   assert.doesNotMatch(await el('#n2GossipVisit').innerText(),/绝不能泄露的名字/);

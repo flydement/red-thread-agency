@@ -1,15 +1,28 @@
 'use strict';
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),fs=require('node:fs');
 const SAVE='red_thread_agency_a5_save_v1',PRACTICE='red_thread_agency_a5_practice_v1',SESSION='red_thread_agency_a5_active_slot';
-const base=process.env.BASE_URL||'http://127.0.0.1:9357/R4/';
+const {execFileSync,spawn}=require('node:child_process'),os=require('node:os'),path=require('node:path');
+// Serve this checkout at /R4/ and the published M3.48 build (c05d85b) at /v348/ on one origin, so the old save
+// is written to the same localStorage the current build reads. Uses BASE_URL when it already serves both.
+let base=process.env.M349_BASE_URL||'',server=null,tmp='';
+if(!base){
+ tmp=fs.mkdtempSync(path.join(os.tmpdir(),'m349-'));const root=path.join(__dirname,'..');
+ fs.symlinkSync(root,path.join(tmp,'R4'));fs.mkdirSync(path.join(tmp,'v348'));
+ execFileSync('bash',['-c','git -C "$0" archive c05d85b | tar -x -C "$1"',root,path.join(tmp,'v348')]);
+ const port=9357;server=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','-d',tmp],{stdio:'ignore'});
+ base='http://127.0.0.1:'+port+'/R4/';
+}
 (async()=>{
+ if(server)for(let i=0;i<50;i++){try{await fetch(base);break;}catch{await new Promise(r=>setTimeout(r,100));}}
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  try{
   for(const viewport of [{width:320,height:760},{width:390,height:844},{width:844,height:390},{width:1280,height:900}]){
    const ctx=await browser.newContext({viewport,acceptDownloads:true}),p=await ctx.newPage(),errors=[];
    p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));
    await ctx.route('https://fonts.googleapis.com/**',r=>r.abort());
-   await p.goto(new URL('../v348/',base).href,{waitUntil:'domcontentloaded'});
+   // Needs the published M3.48 build next to the game (…/v348/), e.g. `git archive c05d85b` unpacked into v348/ under the served root.
+   const old=await p.goto(new URL('../v348/',base).href,{waitUntil:'domcontentloaded'});
+   if(!old||!old.ok())throw new Error('M3.48 build not served at '+new URL('../v348/',base).href+' (environment precondition)');
    const snapshot=await p.evaluate(key=>{
     const e=GameEngine;e.state.day=67;e.state.money=42381;e.saveGame();return localStorage.getItem(key);
    },"red_thread_agency_m3_save_v1");
@@ -62,5 +75,5 @@ const base=process.env.BASE_URL||'http://127.0.0.1:9357/R4/';
    console.log('PASS',viewport.width,viewport.height,'old build compatibility, concurrent tabs, write failure export, sandbox rediscovery, corrupt data preserved');
    await ctx.close();
   }
- }finally{await browser.close();}
+ }finally{if(server)server.kill();if(tmp)fs.rmSync(tmp,{recursive:true,force:true});await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

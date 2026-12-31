@@ -73,8 +73,8 @@ const {chromium}=require('playwright');
    assert.match(await $('#m3169Industry').textContent(),/临时工友.*固定工友/s);
    await $('[data-m3170-program][value=crew_trio]').check();
    await $('[data-m3170-program][value=crew_queue]').check();
-   assert.equal(await $('#m3169List [data-cast]').count(),5);
-   assert.equal(await $('#m3169List .m3170-face img').count(),5);
+   assert.equal(await $('#m3169List [data-cast]').count(),6); // A5.34: six per page
+   assert.equal(await $('#m3169List .m3170-face img').count(),6);
    await $('#m3169Search').fill('追加人员0');
    await $('[data-m3169-interact][value=i-extra-0]').check();
    await $('#m3169Search').fill('');
@@ -110,7 +110,7 @@ const {chromium}=require('playwright');
    await $('#m3171RandomFill').click();
    assert.equal(await $('#m3169List [data-cast]').count(),11);
    await $('[data-m3172-view=all]').click();
-   assert.equal(await $('#m3169List [data-cast]').count(),5);
+   assert.equal(await $('#m3169List [data-cast]').count(),6); // A5.34: six per page
    await $('[data-m3172-view=selected]').click();
 
    assert.equal(await $('[data-m3169-interact][value=i-extra-0]').isChecked(),true);
@@ -167,6 +167,9 @@ const {chromium}=require('playwright');
      const a=N2.lookup('i-s'),b=N2.lookup('i-w'),p=N2.profile(a.id),people=[a,b];
      const view=()=>({mode:'perform',keys:['crew_power'],audience:[b.id],interact:[b.id],
        confirmed:[a.id,b.id],performStamp:g.state.m3169IndustryStage.shows});
+     // A5.7 (9fa0c2b): pelvic health at exactly 0 only warns; the 60 gate still blocks values 1–59.
+     const zeroAllowed=!d.healthBlock(g,people,{types:['vaginal']});
+     p.health174.parts.pelvis=30;
      const before=N2.balance(a.id,'personal'),blocked=t.finish(view());
      const noPay=N2.balance(a.id,'personal')===before;
      const blockedVaginal=d.withTypes(g,people,['vaginal'],()=>h.recordMany(g,people,{activity:'test'}));
@@ -175,9 +178,9 @@ const {chromium}=require('playwright');
      const below=!!d.healthBlock(g,people,{types:['vaginal']});
      p.health174.parts.pelvis=60;
      const boundary=!!d.healthBlock(g,people,{types:['vaginal']});
-     return [blocked.ok,blocked.msg.includes('60'),noPay,blockedVaginal,okayOther,below,boundary];
+     return [zeroAllowed,blocked.ok,blocked.msg.includes('60'),noPay,blockedVaginal,okayOther,below,boundary];
    });
-   assert.deepEqual(recoveryGate,[false,true,true,false,true,true,false]);
+   assert.deepEqual(recoveryGate,[true,false,true,true,false,true,true,false]);
    const factoryCounts=await page.evaluate(()=>{
      const e=GameEngine,t=M3169IndustryStage,D=M386ExperienceDetails,star='i-s';
      const peers=['i-w','i-a','i-extra-2'],viewer='i-extra-3',audience=[...peers,viewer],all=[star,...audience];

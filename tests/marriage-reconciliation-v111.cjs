@@ -44,6 +44,8 @@ const {chromium}=require('playwright');
    assert.deepEqual(h,{increasing:true,rejected:true,money:22000});
    await choice(before.strict,'divorce').click();
    await p.locator('#r4ConfirmDialog [data-r4-ok]').click();
+   // M3.134 (b19c2b4): a divorce now shows a 已离婚 result sheet that must be acknowledged before returning to the inbox.
+   await p.locator('#relationshipEndAck').click();
    await p.evaluate(()=>{Math.random=()=>0;});
    await choice(before.paid,'paid').click();
    const out=await p.evaluate(({paid,strict,easy})=>{

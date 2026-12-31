@@ -68,8 +68,10 @@ const fs=require('node:fs'),path=require('node:path');
    await phone.locator('#m3SyncCode').fill(code);
    await phone.getByRole('button',{name:'解锁并检查'}).click();
    await waitStatus(phone,'尚未写入本机');
-   await phone.evaluate(()=>{window.confirm=()=>true;});
-   await phone.locator('#m3SyncLocal').click();await waitStatus(phone,'当前页进度已上传');
+   // R4.40 (1b41a23) replaced window.confirm with the in-page confirmation dialog.
+   await phone.locator('#m3SyncLocal').click();
+   await phone.locator('#r4ConfirmDialog [data-r4-ok]').click();
+   await waitStatus(phone,'当前页进度已上传');
    assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.getItem(GameEngine.currentSaveKey())).day),8);
    const rescued=db.prepare('SELECT revision,ciphertext FROM saves WHERE slot=?').get('formal');
    assert.equal(rescued.revision,3);

@@ -10,7 +10,7 @@
   let steps=[],group='all',word='';
   const raw=()=>JSON.stringify(E().savePayload());
   const date=s=>'第'+s.year+'年 '+s.month+'月'+s.dayOfMonth+'日';
-  const label=el=>(el.matches('input,select')?el.closest('label')?.textContent||el.getAttribute('aria-label'):el.textContent||'').trim().replace(/\s+/g,' ').slice(0,18)||'上一步';
+  const label=el=>((el.matches('input,select')?el.closest('label')?.textContent||el.getAttribute('aria-label'):el.textContent)||'').trim().replace(/\s+/g,' ').slice(0,18)||'上一步';
   function mark(name){
     if(!E().isSandbox())return;
     const now=raw();

@@ -31,17 +31,20 @@ const {chromium}=require('playwright');
       },f);
       await open();await ui.locator('#m3MarriageEnable').click();
       assert.match(await ui.innerText(),/2 条待告知/);
-      await ui.locator('[data-m3-confess=paid]').click();
-      assert.match(await ui.locator('#m3MarriageFeedback').innerText(),/个人钱包余额不足/);
+      // M3.122 (0fcc869): disclosures are ticked individually; the buttons stay disabled until one is chosen.
+      const pickFirst=()=>ui.locator('[data-m3122-incident]').first().check();
+      await pickFirst();await ui.locator('[data-m3-confess=paid]').click();
+      // A failed disclosure is now reported next to the selection (#m3122Selection) instead of the panel header.
+      assert.match(await ui.locator('#m3122Selection').innerText(),/个人钱包不足.*未告知，也未扣费/);
       assert.equal((await state()).agency,30000);assert.equal((await state()).mine,9999);
       await p.evaluate(a=>{N2.profile(a).personalBalance=24000;},f.a);
-      await ui.locator('[data-m3-confess=paid]').click();
+      await pickFirst();await ui.locator('[data-m3-confess=paid]').click();
       assert.match(await ui.locator('#m3MarriageFeedback').innerText(),/毫不介意/);
       assert.equal((await state()).mine,14000);assert.equal((await state()).agency,30000);
       await ui.locator('[data-m3-end-affair]').click();await ui.locator('#m3EndNow').click();
       assert.equal((await state()).ended,'ended');
       assert.match(await ui.innerText(),/1 条待告知/);
-      await ui.locator('[data-m3-confess=plain]').click();
+      await pickFirst();await ui.locator('[data-m3-confess=plain]').click();
       assert.match(await ui.locator('#m341Confession > summary').innerText(),/暂无待告知/);
       await ui.locator('#m3RepairStart').click();await ui.locator('#m3RepairStep').click();
       assert(await ui.locator('#m3RepairStep').isDisabled());

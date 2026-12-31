@@ -31,6 +31,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await programs.first().isChecked(),false);
   assert.equal(await p.locator('[name=join]').isChecked(),false);
   await menu.selectOption('star1');await programs.nth(0).check();await programs.nth(1).check();
+  // M3.218.8 (c66f20e) moved the per-person confirmations into a fold.
+  await p.locator('#m394ConfirmFold').evaluate(d=>{d.open=true;});
   const confirmations=p.locator('[name=confirm]');
   assert.equal(await confirmations.count(),2);
   await confirmations.first().check();assert.equal(await button.isDisabled(),true);
@@ -46,7 +48,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     await personal.locator('summary').click();
     assert.equal(await personal.locator('[data-performance=watch] dd').first().innerText(),'2 次');
     assert.deepEqual(await personal.locator('.m393-performance-type [data-performance=watch] dd').allTextContents(),['1 次','1 次']);
-    assert.match(await p.locator('#m393PerformanceStats > summary').innerText(),/登台与到场观众.*0 场/s);
+    assert.match(await p.locator('#m393PerformanceStats > summary').innerText(),/登台表演 · 到场观众.*0 场/s /* summary renamed */);
     assert(await personal.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   };
   await checkOwnProfile();

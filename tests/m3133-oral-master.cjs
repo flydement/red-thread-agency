@@ -24,16 +24,16 @@ const {chromium}=require('playwright');
   const preset=p.locator('[data-secret-preset]').filter({hasText:'嘴强王者'});
   assert.ok(await preset.isVisible());
   const before=await p.evaluate(()=>{
-   const e=GameEngine,s=e.state,x={...s.m36Experience};
-   const oral=qaScore(['oral']);s.m36Experience={...x};
-   const other=qaScore(['hand']);s.m36Experience={...x};
+   const e=GameEngine,s=e.state,x=structuredClone(s.m36Experience),h=structuredClone(s.n2.profiles); // deep: records and body wear change nested objects (M3.115)
+   const oral=qaScore(['oral']);s.m36Experience=structuredClone(x);s.n2.profiles=structuredClone(h);
+   const other=qaScore(['hand']);s.m36Experience=structuredClone(x);s.n2.profiles=structuredClone(h);
    return {oral,other};
   });
   await preset.click();
   assert.equal(await preset.getAttribute('aria-pressed'),'true');
   const result=await p.evaluate(()=>{
-   const e=GameEngine,s=e.state,x={...s.m36Experience};
-   const other=qaScore(['hand']);s.m36Experience={...x};
+   const e=GameEngine,s=e.state,x=structuredClone(s.m36Experience),h=structuredClone(s.n2.profiles); // deep: records and body wear change nested objects (M3.115)
+   const other=qaScore(['hand']);s.m36Experience=structuredClone(x);s.n2.profiles=structuredClone(h);
    const oral=qaScore(['oral']);
    qaRecord(['oral'],2);
    const a=s.m36Experience['p:qa-a'],b=s.m36Experience['p:qa-b'];

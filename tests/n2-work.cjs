@@ -50,8 +50,10 @@ const {chromium}=require('playwright');
 
    await work.locator('#n2WorkBack').click();
    assert.equal(await street('work').evaluate(e=>e===document.activeElement),true);
+   // M3.127 (a555521): careers are picked from a searchable button list and applied without a confirm dialog.
    await page.locator('#n2CareerQuery').fill('维修电工');
-   await page.locator('#n2CareerJob').selectOption('维修电工');await street('apply').click();await street('confirm').click();
+   await page.locator('[data-m3127-job="维修电工"]').click();await street('apply').click();
+   await page.waitForFunction(()=>N2.actor().job==='维修电工');
    await street('work').click();
    assert.equal(await shift.isDisabled(),true,'job switching does not unlock another same-day shift');
    assert.match(await work.innerText(),/维修电工/);
@@ -61,7 +63,9 @@ const {chromium}=require('playwright');
    }
    assert.match(await work.locator('#n2WorkFeedback').innerText(),/晋升熟练/);
    const reached=await page.evaluate(()=>N2Work.snapshot());
-   assert.equal(reached.wage,155);assert.equal(reached.xp,36);
+   // N2.9 (d2e0cc2) raised the 熟练 grade bonus to ¥35 and added +¥5 per 10 xp: 125 + 35 + 15.
+   assert.equal(reached.expBonus,15);assert.equal(reached.grade.bonus,35);
+   assert.equal(reached.wage,175+reached.careerBonus);assert.equal(reached.xp,36);
    assert.deepEqual(reached.skills.map(t=>t.xp).sort((a,b)=>a-b),[12,36]);
    await page.reload({waitUntil:'domcontentloaded'});
    if(!await page.evaluate(()=>Boolean(window.N2Work)))await page.addScriptTag({url:new URL('js/n2Work.js',url).href});
@@ -90,9 +94,11 @@ const {chromium}=require('playwright');
      return {paid:paid.paid,total:paid.total,again:again.paid,jump:jump.paid,byPerson,visibleShared,agency:start.agency,histories,
        bSalary:N2Work.snapshot().monthlyRate,atFirst:GameEngine.state.month-2,atLast:GameEngine.state.month};
    },f);
-   assert.deepEqual(payroll.byPerson,{a:1530,b:1170,agency:0,excluded:[0,0,0]});
+   // Monthly = ((track + xp bonus) * 11 + grade bonus * 6) * wealth factor, rounded to ¥10 (N2.9):
+   // a: (125+15)*11+35*6 = 1750 at tier 2; b: (125+5)*11 = 1430 * 0.85 -> 1220 at tier 1.
+   assert.deepEqual(payroll.byPerson,{a:1750,b:1220,agency:0,excluded:[0,0,0]});
    assert.equal(payroll.paid,2);
-   assert.equal(payroll.total,2700);
+   assert.equal(payroll.total,2970);
    assert.equal(payroll.again,0);
    assert.equal(payroll.jump,2);
    assert.deepEqual(payroll.histories,{a:[payroll.atLast,payroll.atFirst],b:[payroll.atLast,payroll.atFirst]});

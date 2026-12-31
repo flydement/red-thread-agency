@@ -28,17 +28,21 @@ const assert=require('node:assert/strict');
    });
    const current=p.locator('#profileCurrentRelationships');
    await p.locator(`[data-profile-married="${f.mid}:male"]`).first().click();
-   assert.match(await current.innerText(),/2 人/);
+   // N2.18 (b14b468): the matchmaker's view of a participant also lists that person's third-party relation,
+   // tagged 关联秘密第三者 while unexposed. Former partners stay out of 当前关系.
+   assert.match(await current.innerText(),/3 人/);
    assert.match(await current.innerText(),/现任配偶 · 夫妻/);
    assert.match(await current.innerText(),/好友赵同学[\s\S]*朋友/);
-   assert.doesNotMatch(await current.innerText(),/旧伴侣|尚未曝光/);
-   assert.equal(await current.locator('img:visible').count(),2);
+   assert.match(await current.innerText(),/尚未曝光关系\s*关联秘密第三者/);
+   assert.doesNotMatch(await current.innerText(),/旧伴侣/);
+   assert.equal(await current.locator('img:visible').count(),3);
    await p.waitForFunction(()=>[...document.querySelectorAll('#profileCurrentRelationships img')].every(e=>e.complete&&e.naturalWidth>0));
    assert.equal(await current.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    const spouse=current.locator(`[data-current-profile="${f.spouse}"]`);
    await spouse.locator('img').click();
    assert.match(await p.locator('.profile-modal-head h2').innerText(),/现任配偶长姓名/);
    assert.match(await current.innerText(),/宋先生/);
+   assert.doesNotMatch(await current.innerText(),/尚未曝光/,'spouse profile does not list the husband\'s hidden relation');
    assert.equal(await p.locator('#profileOutsideRelations').count(),0);
    await p.locator('#btnCloseProfile').click();
    assert.equal(await spouse.evaluate(e=>e===document.activeElement),true);

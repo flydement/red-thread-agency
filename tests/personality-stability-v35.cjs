@@ -21,7 +21,10 @@ const assert=require('node:assert/strict');
     minor.age=17;minor.status='single';e.state.members.push(minor);
     if(e.useShopProp(minor.id,'prop_trait_coach',{targetTrait:'flirtatious'}).ok)throw Error('minor allowed adult trait');
   });
+  // The attribute editor is now a collapsed <details id="profileAttributeEditor">; open it like a player would.
+  await page.locator('#profileAttributeEditor > summary').click();
   const select=page.locator('#profileTargetTrait');
+  assert.equal(await select.isVisible(),true);
   assert.equal(await select.inputValue(),'');
   assert.match(await select.locator('option').first().innerText(),/请选择新性格/);
   assert.equal(await select.getByText(/自动蜕变/).count(),0);

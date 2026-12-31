@@ -25,14 +25,16 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       hotel:profile.hotelCount,feast:profile.bodyFeastCount,score:M3Body.score(id),preg:a.isUnmarriedPregnant,history:M3Body.history(id)};
   },ids.a);
   const before=await read();
-  await btn(item).click();assert.match(await p.locator('#n2StreetPanel').innerText(),/5,000/);
-  await btn('beauty-cancel').click();assert.deepEqual(await read(),before);
+  // M3.114 (e28b268): purchases without a custom dialog complete on the button (js/n2Street.js:84-94), no beauty-confirm step.
+  assert.match(await p.locator('#n2StreetPanel').innerText(),/5,000/);
   assert.equal(await p.evaluate(id=>M3Beauty.buy(id,'selfDescription','shared').ok,ids.a),false);
-  await btn(item).click();await btn('beauty-confirm').click();assert(await btn(item).isDisabled());
+  assert.deepEqual(await read(),before);
+  await btn(item).click();await p.waitForFunction(id=>N2.balance(id,'personal')===1500,ids.a);assert(await btn(item).isDisabled());
   const after={...before,money:1500};assert.deepEqual(await read(),after);
   assert.equal(await p.evaluate(id=>M3Beauty.buy(id,'selfDescription','personal').ok,ids.a),false);
   await btn('beauty-description').click();assert(await p.locator('#m332SelfDescription').isVisible());
   await p.locator('#m332SelfDescription').selectOption('none');await p.locator('#m332SelfDescriptionSave').click();
+  await p.evaluate(()=>N2.openOwnProfile(GameUI)); // the saved line is shown on the profile page
   assert.equal(await p.locator('#n2OwnExperienceLine').innerText(),'自述无性经历');
   const separate=await p.evaluate(()=>{
     const cap=document.getElementById('n2OwnExperienceCaption'),val=document.getElementById('n2OwnExperienceLine');

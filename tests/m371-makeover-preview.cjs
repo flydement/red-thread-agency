@@ -28,13 +28,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const snap=()=>p.evaluate(()=>[N2.balance('m371','personal'),N2.actor().look.templateId,M3Body.history('m371').length]);
    const before=await snap();
    await btn('beauty-koreanMakeover').click();await sel.selectOption(disputed);
-   await box.getByRole('button',{name:'重试加载'}).waitFor();
+   // A5.177 (portrait retry): a failed atlas is retried automatically, so the second request starts without a 重试加载 click.
+   for(let i=0;!gated&&i<200;i++)await new Promise(r=>setTimeout(r,20));
    assert.equal(await box.locator('img').count(),0);
    assert(await btn('beauty-confirm').isDisabled());assert.deepEqual(await snap(),before);
    assert.equal(await p.evaluate(key=>M3Beauty.buy('m371','koreanMakeover','personal',{before:'f_refined_snob',templateId:key}).ok,disputed),false);
    assert.deepEqual(await snap(),before);
-   await box.getByRole('button',{name:'重试加载'}).click();
-   for(let i=0;!gated&&i<80;i++)await new Promise(r=>setTimeout(r,20));
    assert(gated);assert(await btn('beauty-confirm').isDisabled());
    const img=key=>box.locator('img[data-makeover-template="'+key+'"]');
    await sel.selectOption(addon);await img(addon).waitFor();

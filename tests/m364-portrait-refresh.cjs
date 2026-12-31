@@ -33,7 +33,7 @@ const {chromium}=require('playwright');
    if(!['f_teen_fresh','f_campus_bright'].includes(PortraitEngine.resolveLook(teen).templateId))throw Error('Minor portrait not enforced');
    const portraits=list.concat(teen);
    if(all) {
-    if(Object.keys(PORTRAIT_SUMMER).length!==133)throw Error('Summer roster missing');
+    if(Object.keys(PORTRAIT_SUMMER).length<133)throw Error('Summer roster missing'); // later sets extend the 133 summer portraits
     for(const [templateId,m] of Object.entries({...PORTRAIT_SUMMER,...PORTRAIT_RETRO})){
      const nationality={jp:'日本',kr:'韩国',sea:'印尼',africa:'尼日利亚',west:'法国'}[m.region];
      const ethnicityTag={jp:'东亚',kr:'东亚',sea:'东南亚',africa:'黑人',west:'白人'}[m.region];
@@ -42,9 +42,9 @@ const {chromium}=require('playwright');
      if(PortraitEngine.resolveLook(c).templateId!==templateId)throw Error('Summer fixture did not keep '+templateId);
      portraits.push(c);
     }
-    if(Object.keys(PORTRAIT_ATLAS).length!==74)throw Error('Legacy roster missing');
+    if(Object.keys(PORTRAIT_ATLAS).length<74)throw Error('Legacy roster missing'); // M3.127 added the station worker (75)
     for(const [id,tile] of Object.entries(PORTRAIT_ATLAS)){
-     if(!tile[0].match(/^(redraw65-|studio66-)/))throw Error('Legacy mapping missing '+id);
+     if(!tile[0].match(/^(redraw65-|studio66-|studio127-)/))throw Error('Legacy mapping missing '+id);
      const gender=id[0].toUpperCase();
      const c={id:'test_'+id,gender,age:27,look:{templateId:id,_v2Resolved:true,_manualLocked:true,acc:'none'}};
      if(id.includes('_intl_')){
@@ -69,7 +69,10 @@ const {chromium}=require('playwright');
    await p.waitForFunction(()=>document.querySelector('#encounterPortrait img')?.src.startsWith('data:image/jpeg'));
    await p.screenshot({path:'/tmp/m364-host-mobile.png'});
    await p.goto(new URL('portraits-summer.html',base).href,{waitUntil:'domcontentloaded'});
-   for(const [filter,count] of [['all',133],['legacy',74],['npc',23],['retro',5],['copper',5]]){
+   // The gallery now lists every set that extends PORTRAIT_SUMMER (M3.90, A5.6), and the legacy atlas has the M3.127 worker.
+   const sizes=await p.evaluate(()=>[Object.keys(PORTRAIT_SUMMER).length,Object.keys(PORTRAIT_ATLAS).length]);
+   assert.ok(sizes[0]>=133&&sizes[1]>=74);
+   for(const [filter,count] of [['all',sizes[0]],['legacy',sizes[1]],['npc',23],['retro',5],['copper',5]]){
     await p.locator('[data-filter="'+filter+'"]').click();
     assert.equal(await p.locator('#grid figure').count(),count);
     await p.waitForFunction(()=>document.querySelector('#grid .art')?.style.backgroundImage.includes('.webp'));

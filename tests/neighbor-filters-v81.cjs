@@ -27,7 +27,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
     return pairs;
    });
    const desk=page.locator('#neighborAffairDesk'),filtered=desk.locator('[data-neighbor-affair-thread]');
-   const chip=key=>desk.locator('[data-neighbor-filter="'+key+'"]');
+   // A5.166 (69fd478) added a KPI strip that reuses data-neighbor-filter; the status chips live in .neighbor-affair-filters.
+   const chip=key=>desk.locator('.neighbor-affair-filters [data-neighbor-filter="'+key+'"]');
    const card=id=>desk.locator('[data-neighbor-affair-thread="'+id+'"]');
    assert.equal(await filtered.count(),3);
    for(const [k,text] of Object.entries({all:'全部 3',neighbor:'往来中 1',secret:'未曝光 1',exposed:'已曝光 1'}))

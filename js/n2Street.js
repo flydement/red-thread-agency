@@ -707,7 +707,8 @@
       catalogSection('beauty-look','立绘焕新',cards(visible.filter(row=>row.makeover)))+
       (visible.some(row=>row.selfDescription)?catalogSection('beauty-record','档案服务',cards(visible.filter(row=>row.selfDescription))):'')+
       actions(button('beauty-history','查看道具历史')+(service.selfDescription(actor.id)?button('beauty-description','编辑经历自述'):'')),root=>{
-        listen(root,'beauty-description',()=>{if(sameActor(actor))model.openOwnProfile(ui,{keepPrivateHistory:true});});
+        // The self-description editor lives in personal settings (私密档案), not on the profile page.
+        listen(root,'beauty-description',()=>{if(sameActor(actor))(model.settings||model.openOwnProfile)(ui,{keepPrivateHistory:true});});
         listen(root,'beauty-history',()=>window.M3Body.open(ui,{onBack:()=>beauty(ui),backLabel:'返回美容医院',historyFocus:true}));
         if(position&&focus)restorePurchase(root,focus,position);
         for(const row of visible)listen(root,'beauty-'+row.key,event=>{
@@ -1412,6 +1413,9 @@
             const rm=window.N2Items?.removeItem?.('sex_key',1,actor.id);
             if(!rm?.ok){pawn(ui,{ok:false,msg:'消耗「道具·性钥匙」失败，请确认背包数量。'},btnSelector('pawnFiftyShades'));return;}
           }
+          // Record before raising fiftyShadesCount: the experience floor counts 50 per completed Fifty Shades,
+          // so recording afterwards counted these 50 twice. Same order as 人体盛宴.
+          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFiftyOccurrences,activity:'fifty'});
           const prof=profile(actor);
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+pawnFiftyOccurrences;
           prof.fiftyShadesCount=(Number(prof.fiftyShadesCount)||0)+1;
@@ -1430,7 +1434,6 @@
               c.pregnancyDueDay=day()+270;
             }
           }
-          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFiftyOccurrences,activity:'fifty'});
           api().setEnergy(actor.id,-100);
           api().credit(rewardInfo.total,actor.id,{ledger:'shop75'});
           const xpNote=xp?.settle(actor)||'';

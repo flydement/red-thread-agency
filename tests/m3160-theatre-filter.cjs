@@ -21,8 +21,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const all=panel.getByRole('button',{name:'全选',exact:true}),none=panel.getByRole('button',{name:'清空',exact:true});
   const read=()=>page.evaluate(()=>N2.profile(N2.actor().id).theatrePrograms395);
   await summary.click();
-  assert.equal(await choice.filter({visible:true}).count(),48);
-  assert.equal(await counts(),'已选 14 / 48');
+  assert.equal(await choice.filter({visible:true}).count(),60); // 60 programs since A5
+  assert.equal(await counts(),'已选 26 / 60'); // park programs (12, opt-out) join backroom 1 + nightclub 1 + industrial 12
   await pick('backroom');
   assert.equal(await choice.filter({visible:true}).count(),12);
   assert.equal(await counts(),'已选 1 / 12');
@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.evaluate(()=>{N2.save=window._qaBeforeSave;});
   await none.click();assert.equal(await counts(),'已选 0 / 12');
   assert.equal((await read()).length,12);assert((await read()).every(k=>k.startsWith('anal_')));
-  await pick('all');assert.equal(await counts(),'已选 24 / 48');
+  await pick('all');assert.equal(await counts(),'已选 36 / 60');
   await pick('industrial');
   assert.equal(await panel.locator('[data-m3160-theatre-filter=industrial]').textContent(),'工厂');
   assert.equal(await choice.filter({visible:true}).count(),12);

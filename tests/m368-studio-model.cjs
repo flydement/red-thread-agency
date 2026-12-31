@@ -32,7 +32,7 @@ const {chromium}=require('playwright');
    assert.equal(await art.getAttribute('data-m368-model-art'),gender);
    assert.equal(await art.getAttribute('data-m368-base'),'opaque');
    await art.evaluate(async html=>{const img=new Image();img.src=html.getAttribute('href');await img.decode();if(img.naturalWidth!==600||img.naturalHeight!==780)throw Error('Bad studio dimensions');});
-   assert.equal(await map.locator('[data-m368-marker]').count(),11);
+   assert.equal(await map.locator('[data-m368-marker]').count(),12); // M3.126 (b3baac4) added 下装
    assert.equal(await map.locator('[data-m314-wear]').count(),6);
    for(const layer of await map.locator('[data-m314-wear]').all()){
     assert.match(await layer.getAttribute('transform'),/^matrix\([.\d -]+\)$/);

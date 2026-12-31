@@ -38,7 +38,8 @@ await page.locator('#openDebugBtn').click();
 await check('direct sandbox',['#modalSheet','.sb-grid','.sb-section']);
 const k='red_thread_agency_save_v1';
 const before=await page.evaluate(k=>localStorage.getItem(k),k);
-await page.evaluate(()=>GameUI.handleSlotSwitch(GameEngine.enterSandbox('copy')));
+// Switching slots now keeps the sandbox sheet open; close it so the nav button is clickable again.
+await page.evaluate(()=>{GameUI.handleSlotSwitch(GameEngine.enterSandbox('copy'));GameUI.closeModal();});
 await page.locator('#openDebugBtn').click();
 await check('sandbox',['#modalSheet','#practiceStorySection','#practiceOutsideSection','.outside-options']);
 await page.evaluate(()=>{

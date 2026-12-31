@@ -16,7 +16,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      for(let i=0;i<100;i++){
       let first=true;
       Math.random=()=>{if(first){first=false;return (i+.5)/100;}seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-      const {age}=e.generateRandomCharacter(id,{forceRandom:true,gender:'M',streetEncounter:true});
+      // M3.127/M3.157 (a555521, d607d16) added a 45–50 local 农民工 roll for station/industrial (js/config.js:278,305;
+      // js/engine.js:900-907) that consumes the first random; skip it so the scene age curve itself is sampled.
+      const {age}=e.generateRandomCharacter(id,{forceRandom:true,gender:'M',streetEncounter:true,skipLocalStreetCareer:true});
       bins[id][age<18?0:age<=35?1:age<=45?2:3]++;
      }
     }

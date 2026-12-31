@@ -14,8 +14,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      name,age:31,status:'single',isUnmarriedPregnant:false});
    const a=newActor('美容体验者'),b=newActor('另一位角色');e.state.members=[a,b];e.state.friends=[];e.state.dating=[];e.state.marriages=[];
    N2.select(GameUI,a.id);
-   Object.assign(N2.profile(a.id),{personalBalance:4000,charm:96,appeal:96,flirt:98,bodyCare:{baseScore:915,equipped:{
-     feet:{id:'fixture',name:'测试衣橱记录',points:60}
+   Object.assign(N2.profile(a.id),{personalBalance:4000,charm:96,appeal:96,flirt:98,bodyCare:{baseScore:975,equipped:{ // M3.126 (b3baac4): gear now raises capacity (MAX + gear), so the fixture keeps cap 1000 with zero-point gear
+     feet:{id:'fixture',name:'测试衣橱记录',points:0}
    },history:[]}});
    N2.save();return [a.id,b.id];
   });
@@ -26,24 +26,23 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       mirror:[ch.charm,ch.appeal,ch.flirt],worn:M3Body.slots(id),history:M3Body.history(id),bag:N2Items.totalCount(id),preg:Boolean(ch.isUnmarriedPregnant)};
   },id);
   await page.locator('#n2CommerceStreet').click();
-  assert.equal(await page.locator('.n2-storefront').count(),10);
-  assert.equal(await page.evaluate(()=>SceneArt.getBakedScene('n2_shopping').width),1280);
+  assert.equal(await page.locator('.n2-storefront').count(),14); // daytime street grew to 14 shops (M3.180 a495610)
+  assert.equal(await page.evaluate(()=>SceneArt.getBakedScene('n2_shopping').width),1792);
   assert.match(await btn('beauty').innerText(),/美容医院/);
   await btn('beauty').click();assert.match(await page.locator('#n2StreetTitle').innerText(),/美容医院/);
   const before=await read();
-  await btn('beauty-photon').click();
+  // M3.114 (e28b268): treatments are bought on the button, without a confirm step; the card states the effect.
   assert.match(await page.locator('#n2StreetPanel').innerText(),/身体值 \+25 · 魅力 \+4/);
-  await btn('beauty-cancel').click();assert.deepEqual(await read(),before);
-  await btn('beauty-photon').click();await btn('beauty-confirm').click();
+  await btn('beauty-photon').click();
+  await page.waitForFunction(()=>N2.profile(N2.actor().id).personalBalance<4000);
   const first=await read();
   assert.deepEqual({body:first.body,stats:first.stats,wallet:first.wallet,history:first.history.length},{body:1000,stats:[100,96,98],wallet:3550,history:1});
   assert(await btn('beauty-photon').isDisabled());assert(await btn('beauty-laser').isDisabled());
-  await btn('beauty-contour').click();
   assert.match(await page.locator('#n2StreetPanel').innerText(),/身体值 \+0 · 性感值 \+4/);
-  await btn('beauty-confirm').click();
-  await btn('beauty-personal').click();
+  await btn('beauty-contour').click();await page.waitForFunction(()=>N2.profile(N2.actor().id).personalBalance<3550);
   assert.match(await page.locator('#n2StreetPanel').innerText(),/身体值 \+0 · 性感值 \+0 · 风骚值 \+2/);
-  await btn('beauty-confirm').click();
+  await btn('beauty-personal').click();
+  await page.waitForFunction(()=>N2.profile(N2.actor().id).personalBalance===1400);
   const after=await read();
   assert.deepEqual(after.stats,[100,100,100]);assert.deepEqual(after.mirror,after.stats);
   assert.equal(after.wallet,1400);assert.equal(after.agency,before.agency);assert.equal(after.bag,before.bag);
@@ -62,12 +61,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   },ids[1]);
   assert(await btn('beauty-laser').isDisabled());
   await page.evaluate(id=>{N2.profile(id).personalBalance=1000;N2Street.openShop(GameUI,'beauty');},ids[1]);
-  await btn('beauty-laser').click();await btn('beauty-confirm').click();
+  await btn('beauty-laser').click();
   assert.equal(await page.evaluate(id=>M3Body.score(id),ids[1]),530);
   assert.equal(await page.evaluate(id=>M3Body.history(id)[0].part,ids[1]),'legs');
   assert.equal(await page.evaluate(id=>M3Body.score(id),id),1000);
   assert.deepEqual(errors,[]);await page.close();
-  console.log('PASS',width,height,'9 storefronts, 4 services, caps, actual gains, cancellation, records, reload, personal funds and role isolation');
+  console.log('PASS',width,height,'14 storefronts, 4 services, caps, actual gains, one-tap purchase, records, reload, personal funds and role isolation');
  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;});

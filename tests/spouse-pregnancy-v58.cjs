@@ -22,7 +22,8 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8778';
     e.saveGame();GameUI.setTab('marriages');
     return {mid:m.id,mother:female.id,father:male.id,expense:s.stats.totalExpense,births:s.stats.births,start:s.day};
    });
-   const expand=()=>p.locator('#profileSpousePregnancy > summary').click();
+   // Profile folds now remember their open state when the profile is re-rendered, so only open it when closed.
+   const expand=async()=>{const fold=p.locator('#profileSpousePregnancy');if(!await fold.evaluate(el=>el.open))await fold.locator(':scope > summary').click();};
    const profile=async()=>{
     await p.locator('[data-profile-married="'+f.mid+':female"]').first().click();
     await expand();

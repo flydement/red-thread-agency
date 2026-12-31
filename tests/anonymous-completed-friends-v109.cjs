@@ -40,21 +40,29 @@ const {chromium}=require('playwright');
    await p.locator('[data-anonymous-mode=safe]').click();
    assert.equal(await box.isVisible(),true);
    const buttons=box.locator('[data-anonymous-completed-friend]');
-   assert.equal(await buttons.count(),1,'only high-compatibility eligible pair involving selected target');
-   assert.match(await buttons.first().innerText(),/高契合甲.*选定乙.*88/);
+   // M3.129 (9ee3c68) dropped the 80 compatibility threshold: every eligible pair with the selected target is offered,
+   // sorted by compatibility; people who refuse friendship and pairs without the target stay excluded.
+   const labels=await buttons.allInnerTexts();
+   assert.equal(labels.length,3,'every eligible pair involving the selected target');
+   assert.ok(labels.every(t=>/选定乙/.test(t)),'only pairs with the selected target');
+   assert.ok(labels.every(t=>!/拒绝好友丁/.test(t)),'refusing person excluded');
+   assert.match(labels[0],/高契合甲.*选定乙.*88/);
+   assert.match(labels[1],/低契合丙.*选定乙.*79/);
+   assert.match(await box.innerText(),/不要求契合度/);
    const pairExists=()=>p.evaluate(({a,b})=>GameEngine.state.friends.some(r=>[r.male.id,r.female.id].includes(a)&&[r.male.id,r.female.id].includes(b)),seed);
    assert.equal(await pairExists(),false);
    await buttons.first().click();
    assert.equal(await pairExists(),true);
-   assert.equal(await buttons.count(),0);
-   assert.match(await box.locator('#anonymousFriendResult').innerText(),/接受了朋友邀请/);
+   assert.equal(await buttons.count(),2);
+   assert.ok((await buttons.allInnerTexts()).every(t=>!/高契合甲/.test(t)),'added pair is no longer offered');
+   assert.match(await box.locator('#anonymousFriendResult').innerText(),/选定乙已加入双方的朋友台账/);
    assert.equal(await p.locator('#anonymousReactions ol li').count(),5);
    assert.equal(await p.evaluate(()=>GameEngine.state.money),seed.money);
    await p.reload({waitUntil:'domcontentloaded'});
    assert.equal(await pairExists(),true);
    assert.equal(await box.isVisible(),false);
    assert.deepEqual(errors,[]);
-   await p.close();console.log('PASS',width,height,'target only, high compatibility, no rapport or fee, standard friend, reload');
+   await p.close();console.log('PASS',width,height,'target only, sorted by compatibility, no rapport or fee, standard friend, reload');
   }
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

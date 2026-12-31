@@ -210,7 +210,7 @@
         ${onRoster?`<label class="pc-target-select">选择沟通对象<select id="pcTarget">${targetOptions()}</select></label>`:
           '<p class="item-desc">当前身份不能发起新邀请，仍可管理本人的既有关系。</p>'}</div>
       ${onRoster?`<div class="pc-target-tools${target?' has-target':''}"><button class="btn-subtle" type="button" id="pcAutoMatch">自动匹配</button>
-      ${target?`<button type="button" class="btn-subtle btn-xs" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}</div>`:''}
+      ${target?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}</div>`:''}
       ${target?`<div class="county-plan pc-preview" id="pcSelectedPreview">${selectedPortrait}
         ${social?`<div class="pc-social-overview" id="pcSocialStatus"><span>好感 <b>${previewAffinity}/100</b></span>
           <span>普通聊天 <b>${social.chatCount||0}</b> 次</span><span>礼物 <b>${social.giftCount||0}</b> 次</span></div>`:''}
@@ -340,7 +340,7 @@
       const mode=btn.dataset.pcListMode;
       if(!Object.hasOwn(listModes,mode))return;
       draft.listMode=mode;
-      render({focus:`[data-pc-list-mode="${mode}"]`});
+      render({focus:`[data-pc-list-mode="${mode}"]${btn.hasAttribute('aria-pressed')?'[aria-pressed]':':not([aria-pressed])'}`}); // KPI strip shares the attribute
     }));
     const threadSearch=host.querySelector('#pcThreadSearch');
     if(threadSearch){

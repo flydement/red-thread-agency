@@ -4,12 +4,14 @@ const assert=require('node:assert/strict');
  const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
  const page=await b.newPage({viewport:{width:390,height:844}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const key='red_thread_agency_save_v1';
  try {
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:8769',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.PortraitEngine?.ready);
-  const report=await page.evaluate(key=>{
+  const report=await page.evaluate(()=>{
     const e=window.GameEngine,p=window.PortraitEngine,cfg=window.GAME_CONFIG;
+    // A5 (a3204a3) saves under its own key; use the engine's current slot instead of the old v1 key.
+    const key=e.currentSaveKey();
+    if(!localStorage.getItem(key))e.saveGame();
     const state=()=>JSON.parse(localStorage.getItem(key));
     const prior=state();
     e.state.money=45678;
@@ -33,7 +35,7 @@ const assert=require('node:assert/strict');
     const spawned=e.generateRandomCharacter('intl_district',{forceRandom:true,forceInternational:true,gender:'F'});
     const idMonotonic=restored.ok&&e.state.money===45678&&Number(spawned.id.slice(5))>7900;
     return {retained,keptIdentity,idMonotonic};
-  },key);
+  });
   // Slow down a not-yet-viewed photo while a conversation's current feedback remains on screen.
   await page.route('**/unified/africa.webp*',async route=>{await new Promise(r=>setTimeout(r,850)); await route.continue();});
   await page.evaluate(()=>{

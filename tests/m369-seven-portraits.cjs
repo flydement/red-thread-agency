@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
       await page.route('https://fonts.googleapis.com/**', r => r.abort());
       const base = process.env.BASE_URL;
       await page.goto(base, {waitUntil:'domcontentloaded'});
-      assert.match(await page.locator('#gameVersion').innerText(), /M3\.71/);
+      assert.match(await page.locator('#gameVersion').innerText(), /^(M3|R4|A5)\.\d+/); // the seven portraits still ship in every later build
       await page.evaluate(() => {
         const rows = Object.entries(PORTRAIT_SUMMER).filter(([,p]) => p.tile[0] === 'summer69-seven');
         const options = PortraitEngine.getTemplatesByGender('F',{id:'dress-test',gender:'F',age:29});

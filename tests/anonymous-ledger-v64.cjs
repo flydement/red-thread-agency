@@ -27,11 +27,14 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
     const s=e.state,m=s.marriages[0];
     const person=(name,gender,age=28)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender}),{name,age,gender,isUnmarriedPregnant:false,status:'single',needsParentConfirm:false,anonymousPregnancyPreference:true});
     const single=person('匿名测试单身','F'),third=person('匿名测试第三者','F'),minor=person('匿名测试未成年人','F',17),
-      refused=Object.assign(person('匿名测试已拒绝','M'),{anonymousPreference:false}),kin=person('匿名测试亲属','M');
+      refused=Object.assign(person('匿名测试已拒绝','M'),{anonymousPreference:false}),kin=person('匿名测试亲属','M'),
+      stranger=person('匿名测试陌生男','M');
+    // M3.149 (60f30a4): anonymous groups may not contain two people with a registered relationship, so the
+    // husband cannot join his wife or his hidden third party; an unrelated man fills that seat in larger groups.
     Object.assign(m.female,{age:28,isUnmarriedPregnant:false,anonymousPregnancyPreference:true});Object.assign(m.male,{age:28});
     s.independentChildren=[{key:'anonymous-kin-fixture',person:kin,parents:[{id:m.female.id,name:m.female.name}],registered:true}];
     m.outsideRelations=[{id:'anonymous-fixture-third',person:third,state:'hidden',lead:'male',consent:{lead:true,partner:false,third:true},startDay:s.day,decisions:[]}];
-    s.members.push(single,minor,refused,kin);
+    s.members.push(single,minor,refused,kin,stranger);
     const blank=JSON.stringify([s.anonymousCounts,s.anonymousPregnancies]);
     s.money=1;
     const denied=[
@@ -40,13 +43,15 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
       a.begin(e,[m.male.id,m.male.id],'safe',{confirmedWilling:true}),
       a.begin(e,[m.male.id,refused.id],'safe',{confirmedWilling:true}),
       a.begin(e,[m.male.id,minor.id],'safe',{confirmedWilling:true}),
-      a.begin(e,[m.female.id,kin.id],'safe',{confirmedWilling:true})
+      a.begin(e,[m.female.id,kin.id],'safe',{confirmedWilling:true}),
+      a.begin(e,[m.male.id,m.female.id],'safe',{confirmedWilling:true}),
+      a.begin(e,[m.male.id,third.id],'safe',{confirmedWilling:true})
     ];
     if(denied.some(x=>x.ok)||JSON.stringify([s.anonymousCounts,s.anonymousPregnancies])!==blank||s.money!==1)throw Error('failure charged or mutated');
     s.money=2000;
     e.saveGame();
     GameUI.setTab('manage');
-    return {male:m.male.id,spouse:m.female.id,single:single.id,third:third.id,minor:minor.id,refused:refused.id};
+    return {male:m.male.id,spouse:m.female.id,single:single.id,third:third.id,minor:minor.id,refused:refused.id,stranger:stranger.id};
    });
    await p.locator('[data-msub=anonymous]').click();
    const selects=p.locator('[data-anonymous-person]');
@@ -68,9 +73,15 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
    const relation = await p.evaluate(()=>{
     const s=GameEngine.state; const next=Math.random;
     window.originalAnonymousRandom=next; Math.random=()=>0;
-    return JSON.stringify([s.marriages,s.dating,s.friends]);
+    // N2.22 (406b817) records and locks each participant's own 性经历 after an encounter; that is personal history,
+    // not a relationship change, so it is left out of the relationship snapshot.
+    window.anonymousRelationSnapshot=s=>JSON.stringify([s.marriages,s.dating,s.friends],
+      (k,v)=>['intimacyStatus','intimacyConfirmed','sexualHistoryLocked'].includes(k)?undefined:v);
+    return window.anonymousRelationSnapshot(s);
    });
-   await fill([f.male,f.spouse,f.single,f.third]);
+   await fill([f.male,f.spouse]);
+   assert.match(await p.locator('#m3142AnonymousGroup').innerText(),/没有在册关系/);
+   await fill([f.stranger,f.spouse,f.single,f.third]);
    await p.locator('#anonymousWilling').check();
    assert.match(await p.locator('#anonymousOdds').innerText(),/45%/);
    await risk.click();
@@ -79,7 +90,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
    const before = await p.evaluate(f=>{
     Math.random=window.originalAnonymousRandom;
     const e=GameEngine,s=e.state,m=s.marriages[0];
-    return {money:s.money,pending:s.anonymousPregnancies,rel:JSON.stringify([s.marriages,s.dating,s.friends]),
+    return {money:s.money,pending:s.anonymousPregnancies,rel:window.anonymousRelationSnapshot(s),
       spouses:GameUI.renderHouseholdChildren(m),profile:FamilyLife.pregnancyInfo(e,m.female),
       cap:FamilyLife.reservedChildren(e,m),childCount:m.children.length,
       occupied:[f.spouse,f.single,f.third].map(id=>FamilyLife.pregnancyOccupied(e,id))};
@@ -99,7 +110,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
    await p.reload();
    const after = await p.evaluate(f=>{
     const e=GameEngine,s=e.state,m=s.marriages[0];
-    if(AnonymousLedger.countForPerson(e,f.male)!==4 || s.anonymousPregnancies.length!==3)throw Error('save lost pending or count');
+    if(AnonymousLedger.countForPerson(e,f.male)!==1 || AnonymousLedger.countForPerson(e,f.stranger)!==3 || s.anonymousPregnancies.length!==3)throw Error('save lost pending or count');
     m.children=Array.from({length:4},(_,i)=>({id:'full-anon-'+i,nickname:'旧记录'+i,gender:'f',birthYear:s.year,birthMonth:s.month,birthDay:1,age:0}));
     e.sandboxAdvanceOneYear();
     const births=s.childLifeArchive.filter(r=>r.child?.fatherUnknown&&[f.single,f.spouse,f.third].includes(r.child.custodianId));
@@ -116,8 +127,8 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
        age:27,gender:'F',name:'匿名明确拒绝',isUnmarriedPregnant:false,anonymousPregnancyPreference:false
      });
      s.members.push(extra);
-     const combos=[[f.male,f.single],[f.male,f.single,f.third],[f.male,f.single,f.third,f.spouse],
-       [f.male,f.single,f.third,f.spouse,extra.id]];
+     const combos=[[f.stranger,f.single],[f.stranger,f.single,f.third],[f.stranger,f.single,f.third,f.spouse],
+       [f.stranger,f.single,f.third,f.spouse,extra.id]];
      const rng=Math.random;Math.random=()=>.4;
      const outcomes=combos.map(group=>{
        s.anonymousPregnancies=[];
@@ -140,7 +151,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
    assert.ok(!oddsRegression.outcomes[3].includes(oddsRegression.extra));
    assert.ok(oddsRegression.sameGender&&oddsRegression.blocked&&oddsRegression.untouched);
    await p.locator('[data-msub=anonymous]').click();
-   await fill([f.male,f.single,f.third,oddsRegression.extra]);
+   await fill([f.stranger,f.single,f.third,oddsRegression.extra]);
    await p.locator('#anonymousWilling').check();
    assert.match(await p.locator('#anonymousReplies').innerText(),/匿名明确拒绝：本人不同意/);
    await p.locator('#anonymousGuaranteedPlan summary').click();

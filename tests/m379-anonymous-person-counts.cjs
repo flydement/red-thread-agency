@@ -42,7 +42,8 @@ const {chromium}=require('playwright');
    await page.locator('#anonymousWilling').check();
    await page.locator('[data-anonymous-mode=safe]').click();
    assert.equal(await page.locator('#anonymousPersonalCount').innerText(),'本人已登记 '+(7+inc)+' 次');
-   assert.equal(await page.locator('#pane-manage [data-msub=anonymous]').innerText(),'匿名者 ('+(7+inc)+')');
+   // M3.102 renders the count as a separate badge element; normalise "匿名者\n8" to "匿名者 (8)".
+   assert.equal((await page.locator('#pane-manage [data-msub=anonymous]').innerText()).trim().replace(/\s*\n\s*(\d+)$/,' ($1)'),'匿名者 ('+(7+inc)+')');
    assert.ok((await page.locator('#anonymousFeedback').innerText()).includes('每位参与者计 +'+inc+' 次'));
    await check();
    const r=await page.evaluate(ids=>AnonymousLedger.begin(GameEngine,ids,'risk',{confirmedWilling:true}),selected);

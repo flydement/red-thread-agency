@@ -32,12 +32,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await open(ids.a);
    const panel=l('#n2Conversation'), disclosure=l('#n2VoluntaryDisclosure'), confess=k=>l('[data-n2-confess='+k+']').click();
    await disclosure.locator('summary').click();
-   await confess('private');
-   assert.equal(await disclosure.evaluate(el=>el.open),true,'validation errors must preserve the voluntary sharing section');
-   assert.match(await disclosure.locator('#n2ConversationFeedback').innerText(),/先确认/);
+   // M3.120 (7d0fdd7): each offer has its own confirmation; 提出坦白 stays disabled until it is ticked.
+   const tick=k=>l('[data-m3120-offer='+k+'] [data-m3120-confirm]').check();
+   assert.equal(await l('[data-n2-confess=private]').isDisabled(),true);
+   assert.equal(await disclosure.evaluate(el=>el.open),true);
    assert.equal(await p.evaluate(()=>GameEngine.state.n2Conversation?.requests?.length||0),0);
-   await l('#n2ConfessionConfirm').check();await confess('private');
-   await l('#n2ConfessionConfirm').check();await confess('children');
+   await tick('private');await confess('private');
+   await tick('children');await confess('children');
    const records=await p.evaluate(()=>GameEngine.state.n2Conversation.requests.map(r=>({id:r.id,hasSnapshot:Object.hasOwn(r,'snapshot')})));
    assert.equal(records.length,2);assert.ok(records.every(r=>!r.hasSnapshot));
    assert.doesNotMatch(await panel.innerText(),/匿名交流次数：11|未公开子女人数：1/);
