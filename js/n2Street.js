@@ -707,7 +707,8 @@
       catalogSection('beauty-look','立绘焕新',cards(visible.filter(row=>row.makeover)))+
       (visible.some(row=>row.selfDescription)?catalogSection('beauty-record','档案服务',cards(visible.filter(row=>row.selfDescription))):'')+
       actions(button('beauty-history','查看道具历史')+(service.selfDescription(actor.id)?button('beauty-description','编辑经历自述'):'')),root=>{
-        listen(root,'beauty-description',()=>{if(sameActor(actor))model.openOwnProfile(ui,{keepPrivateHistory:true});});
+        // The self-description editor lives in personal settings (私密档案), not on the profile page.
+        listen(root,'beauty-description',()=>{if(sameActor(actor))(model.settings||model.openOwnProfile)(ui,{keepPrivateHistory:true});});
         listen(root,'beauty-history',()=>window.M3Body.open(ui,{onBack:()=>beauty(ui),backLabel:'返回美容医院',historyFocus:true}));
         if(position&&focus)restorePurchase(root,focus,position);
         for(const row of visible)listen(root,'beauty-'+row.key,event=>{

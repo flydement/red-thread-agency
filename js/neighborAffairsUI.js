@@ -421,11 +421,12 @@
     });
 
     desk.querySelectorAll('[data-neighbor-filter]').forEach(button=>button.addEventListener('click',()=>{
-      const next=button.dataset.neighborFilter;
+      const next=button.dataset.neighborFilter,chip=button.hasAttribute('aria-pressed');
       if(S.filter===next)return;
       S.filter=next;
       this.renderManage();
-      pane.querySelector('[data-neighbor-filter="'+next+'"]')?.focus({preventScroll:true});
+      // The KPI strip and the filter chips share data-neighbor-filter; return focus to the same kind of control.
+      pane.querySelector('[data-neighbor-filter="'+next+'"]'+(chip?'[aria-pressed]':':not([aria-pressed])'))?.focus({preventScroll:true});
     }));
     const paint=()=>{
       const picked=people.find(p=>p.id===S.actor),needle=S.search.trim().toLocaleLowerCase();
