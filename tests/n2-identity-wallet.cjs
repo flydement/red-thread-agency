@@ -36,7 +36,7 @@ const assert=require('node:assert/strict');
      const beforeDates=e.state.dating[0]?.dates||0;
      const declined=N2Relations.relationship(b,'date',{confirmed:true,rng:()=>1});
      const accepted=N2Relations.relationship(b,'date',{confirmed:true,rng:()=>0});
-     const result={refused:refused.ok,befriended:befriended.ok,dating:dating.ok,declined:declined.ok,accepted:accepted.ok,
+     const result={refused:refused.ok,befriended:befriended.ok||/已经是朋友/.test(befriended.msg),dating:dating.ok,declined:declined.ok,accepted:accepted.ok,
        count:(e.state.dating[0]?.dates||0)-beforeDates,delta:N2.profile(a).balance-before,office:e.state.money-office};
      const m=e.state.dating[0];
      m.affection=95;
@@ -53,7 +53,8 @@ const assert=require('node:assert/strict');
      e.saveGame();
      return result;
    },seed);
-   assert.deepEqual(actions,{refused:false,befriended:true,dating:true,declined:false,accepted:true,count:1,delta:-60,office:0,
+   // M3.129 (9ee3c68): adding a friend needs no separate confirmation, so the unconfirmed call already befriends them.
+   assert.deepEqual(actions,{refused:true,befriended:true,dating:true,declined:false,accepted:true,count:1,delta:-60,office:0,
      married:true,reward:1200,protected:false,noConsent:false,withConsent:true,father:seed[0]});
    await p.reload({waitUntil:'domcontentloaded'});
    assert.match(await p.locator('#n2ActorButton').innerText(),/刘实测/);

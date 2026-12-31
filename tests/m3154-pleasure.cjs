@@ -17,9 +17,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    N2.profile(a.id).preferred3111=[];N2.profile(b.id).preferred3111=[];
    const blocked=[a,b,c,d].map(M394Theatre.canPerform);
    const measure=(keys,n=1)=>D.withTypes(e,[a,b],keys,()=>M3Experience.record(e,[a,b],{occurrences:n,activity:'companion'}));
+   const fresh=structuredClone(e.state.n2.profiles); // records add body wear since M3.115; restore it with the records
    measure(['anal']);
    const ordinary=[Q.pleasureTotals(e,a.id).mean,Q.totals(e,a.id).mean,Q.pleasureTotals(e,b.id).mean,Q.totals(e,b.id).mean];
-   e.state.m36Experience={};
+   e.state.m36Experience={};e.state.n2.profiles=structuredClone(fresh);
    const add=e.addUnspokenSecret(a.id,'肛门爱好'),minor=e.addUnspokenSecret(c.id,'肛门爱好');
    const enabled=[a,b,c,d].map(M394Theatre.canPerform);
    measure(['anal']);
@@ -46,6 +47,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.locator('input[name=program][value=anal_milk]').check();
   await page.locator('input[name=audience][value=guest]').check();
   assert(await page.locator('#m394Finish').isDisabled());
+  await page.locator('#m394ConfirmFold').evaluate(d=>{d.open=true;}); // M3.218.8 fold
   for(const box of await page.locator('input[name=confirm]').all())await box.check();
   await page.locator('#m394Finish').click();assert.match(await page.locator('#m394Theatre').innerText(),/到账/);
   await page.reload({waitUntil:'domcontentloaded'});

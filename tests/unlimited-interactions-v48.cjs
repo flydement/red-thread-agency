@@ -52,7 +52,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    await date.click();await date.click();
    assert.equal(await date.isDisabled(),false);
    await p.evaluate(id=>GameUI.openRelationshipCase(id),f.row);
-   assert.match(await p.locator('#modalSheet').innerText(),/不限次数/);
+   // The 「不限次数」 note was dropped from the case header; repeating the interaction below still proves it.
    await p.locator('#officeInteraction').selectOption('community');
    await p.locator('#officeExtra').click();await p.locator('#officeExtra').click();
    assert.match(await p.locator('#officeFeedback').innerText(),/耐心 \+6/);
