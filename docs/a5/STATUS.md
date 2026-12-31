@@ -1,6 +1,22 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.197。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.198。推送到 A5 会先跑完整 Chromium 回归，通过才发布；发布结果以对应提交的 Actions 记录为准。
+
+## A5.198 · 旧测试与小修
+
+发布检查之外的 296 个旧测试，A5.197 时有 125 个失败。124 个已改到与现在的玩法一致（每处改动在测试里注明对应的版本或提交），删掉 wardrobe-visibility-v39 和 m344-purchase-flow（对应功能已改掉）。剩下的 a5-site-build 需要 esbuild，由 CI 单独跑。这些测试列在 `tests/legacy.sh`，还没有并入 `tests/release.sh`：m3174-profile-health、private-history-v44、private-plan-modes-v50 用随机数据，偶尔失败，要先改成固定数据。
+
+旧测试顺带查出的问题已修：五十度灰重复计数（js/n2Street.js）、经历自述入口（js/n2Street.js）、台账筛选焦点（js/neighborAffairsUI.js、js/privateCompanionUI.js）、伴侣台账按钮在桌面端显示（js/privateCompanionUI.js）、沙盒控制台 label() 空值（js/a5SandboxConsole.js）、他人档案按钮高度（styles-a5-shell.css）、横屏匿名偶遇底栏（styles.css）、立绘总览页缺立绘集（portraits-summer.html）。
+
+性能基线和测速脚本见 [perf.md](perf.md)。
+
+### 优化计划还没做的
+
+1. 把三个随机测试改成固定数据，再把 `tests/legacy.sh` 并入发布检查。
+2. 抽查跨月长档收支、个人与共用钱包、旧档多学科报名、320 像素窄屏。
+3. 合入 main 的 7 个提交（v116、v117 和发布流程），合并预演有 6 个文件冲突。
+4. 「感情与夜晚」入口分组。
+5. 成人玩法改为打开时加载（约少下载五分之一），以及拆分 engine.js、ui.js。
 
 ## A5.197 · 电台、写真、放映室
 
